@@ -67,6 +67,12 @@ class BaseConfig:
     HEAD_ADMIN_NAME: str = os.environ.get("HEAD_ADMIN_NAME", "Head Admin")
     ADMIN_PASSWORD: str = os.environ.get("ADMIN_PASSWORD", "AdminPass@123")
 
+    # Mobile App Releases
+    APK_DOWNLOAD_URL: str = os.environ.get(
+        "APK_DOWNLOAD_URL",
+        "https://github.com/ShanuZz-blib/GeoFensing/releases/download/v1.0.0.0/GeoFace.apk",
+    )
+
 
 class DevelopmentConfig(BaseConfig):
     """Development configuration."""
