@@ -4,62 +4,455 @@
   <meta charset="UTF-8"/>
   <link rel="icon" type="image/png" href="favicon.png"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>GeoFace Admin — Audit Logs</title>
-  <link rel="stylesheet" href="css/styles.css?v=9"/>
+  <script>
+    (function() {
+      const saved = localStorage.getItem('geoface_admin_theme');
+      const prefersLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+      document.documentElement.setAttribute('data-theme', saved || (prefersLight ? 'light' : 'dark'));
+    })();
+  </script>
+
+  <title>GeoFace Admin — System Audit Log</title>
+  <link rel="stylesheet" href="css/styles.css?v=2026_6"/>
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
   <style>
-    @keyframes pulse {
-      0% {
-        transform: scale(0.95);
-        box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
-      }
-      70% {
-        transform: scale(1);
-        box-shadow: 0 0 0 5px rgba(16, 185, 129, 0);
-      }
-      100% {
-        transform: scale(0.95);
-        box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
-      }
+    @keyframes pulseGlow {
+      0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+      70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
+      100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+    @keyframes spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
     }
 
-    /* Proportional columns for Audit Logs */
-    .data-table th:nth-child(1), .data-table td:nth-child(1) { width: 15%; } /* Timestamp */
-    .data-table th:nth-child(2), .data-table td:nth-child(2) { width: 14%; } /* Admin ID */
-    .data-table th:nth-child(3), .data-table td:nth-child(3) { width: 16%; } /* Action */
-    .data-table th:nth-child(4), .data-table td:nth-child(4) { width: 55%; } /* Details */
+    /* Executive KPI Grid & Stat Cards */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    @media (max-width: 1024px) {
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 600px) {
+      .stats-grid { grid-template-columns: 1fr; }
+    }
 
-    /* Monospace Reg ID style */
-    .reg-id-code {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+      position: relative;
+      overflow: hidden;
+      transition: all var(--transition);
+    }
+    .stat-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(168, 85, 247, 0.3);
+      box-shadow: 0 8px 25px rgba(124, 58, 237, 0.15);
+    }
+    .stat-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0; height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.12), transparent);
+    }
+
+    .stat-icon--amber {
+      background: rgba(245, 158, 11, 0.12);
+      color: #f59e0b;
+      border: 1px solid rgba(245, 158, 11, 0.2);
+    }
+
+    /* Filter Bar Alignment & Premium Sizing */
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+    .filter-bar .filter-input,
+    .filter-bar .uiverse-selected,
+    .filter-bar .btn-secondary,
+    .filter-date-range {
+      height: 38px !important;
+      box-sizing: border-box;
+    }
+    .filter-bar .filter-input,
+    .filter-bar .uiverse-selected {
+      border: 1px solid rgba(124, 58, 237, 0.25) !important;
+      background: rgba(124, 58, 237, 0.04) !important;
+      color: var(--text) !important;
+      border-radius: var(--radius-sm) !important;
+      transition: border-color var(--transition), box-shadow var(--transition), background var(--transition) !important;
+    }
+    .filter-bar .filter-input:hover,
+    .filter-bar .uiverse-selected:hover {
+      border-color: rgba(124, 58, 237, 0.55) !important;
+      background: rgba(124, 58, 237, 0.06) !important;
+    }
+    .filter-bar .filter-input:focus,
+    .filter-bar .uiverse-select.open > .uiverse-selected {
+      border-color: var(--primary) !important;
+      box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.18) !important;
+      background: rgba(124, 58, 237, 0.08) !important;
+      outline: none;
+    }
+
+    /* Search input wrapping */
+    .search-wrapper {
+      position: relative;
+      display: inline-block;
+      flex: 1 1 240px;
+      min-width: 200px;
+      max-width: 380px;
+    }
+    .search-wrapper svg {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 14px;
+      height: 14px;
+      color: var(--text-muted);
+      pointer-events: none;
+      transition: color var(--transition);
+    }
+    .search-wrapper:focus-within svg { color: var(--primary); }
+    .search-wrapper .filter-input {
+      width: 100%;
+      padding-left: 36px !important;
+      font-size: 13px;
+    }
+
+    /* Date Range Picker */
+    .filter-date-range {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border: 1px solid rgba(124, 58, 237, 0.25);
+      border-radius: var(--radius-sm);
+      background: rgba(124, 58, 237, 0.04);
+      padding: 0 12px;
+      box-sizing: border-box;
+      transition: border-color var(--transition), box-shadow var(--transition);
+    }
+    .filter-date-range:hover {
+      border-color: rgba(124, 58, 237, 0.55);
+      background: rgba(124, 58, 237, 0.06);
+    }
+    .filter-date-range:focus-within {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.18);
+    }
+    .filter-date-range span {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #a78bfa;
+      font-weight: 600;
+      user-select: none;
+    }
+    .filter-date-range input[type="date"] {
+      border: none !important;
+      background: transparent !important;
+      color: var(--text) !important;
       font-size: 12px;
+      outline: none;
+      font-family: inherit;
+      padding: 0;
+      height: 100%;
+      cursor: pointer;
+      color-scheme: dark;
+      width: 112px;
+    }
+
+    /* Clear Reset button */
+    .filter-bar .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 14px;
+      font-weight: 600;
+      font-size: 13px;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all var(--transition);
+    }
+    .filter-bar .btn-secondary:hover {
+      background: rgba(239, 68, 68, 0.08);
+      border-color: rgba(239, 68, 68, 0.4);
+      color: #ef4444;
+      box-shadow: 0 0 10px rgba(239, 68, 68, 0.15);
+    }
+
+    .filter-counter {
+      margin-left: auto;
+      font-size: 12px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .filter-counter strong { color: var(--text); }
+
+    /* Proportional columns for Audit Logs (100% Total Balanced Width) */
+    .data-table th:nth-child(1), .data-table td:nth-child(1) { width: 18%; } /* Timestamp */
+    .data-table th:nth-child(2), .data-table td:nth-child(2) { width: 16%; } /* Admin Authority */
+    .data-table th:nth-child(3), .data-table td:nth-child(3) { width: 22%; } /* Action & Module */
+    .data-table th:nth-child(4), .data-table td:nth-child(4) { width: 44%; } /* Operational Details */
+
+    /* Typography & Metadata Tokens */
+    .timestamp-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+      color: var(--text);
+      font-weight: 600;
+    }
+    .time-ago-tag {
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-top: 3px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .reg-id-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      font-weight: 600;
+      color: #c084fc;
+      background: rgba(168, 85, 247, 0.08);
+      border: 1px solid rgba(168, 85, 247, 0.22);
+      padding: 3px 8px;
+      border-radius: 6px;
+      display: inline-block;
+      white-space: nowrap;
+    }
+    .admin-role-hint {
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-top: 4px;
       font-weight: 500;
+    }
+
+    /* Enterprise Clean Action & Module Hierarchy (No Clunky Pills) */
+    .action-module-cell {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      justify-content: center;
+    }
+    .action-title-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .action-dot {
+      width: 6.5px;
+      height: 6.5px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      display: inline-block;
+    }
+    .action-dot--danger {
+      background-color: #f43f5e;
+      box-shadow: 0 0 7px rgba(244, 63, 94, 0.7);
+    }
+    .action-dot--success {
+      background-color: #10b981;
+      box-shadow: 0 0 7px rgba(16, 185, 129, 0.7);
+    }
+    .action-dot--auth {
+      background-color: #38bdf8;
+      box-shadow: 0 0 7px rgba(56, 189, 248, 0.7);
+    }
+    .action-dot--warning {
+      background-color: #f59e0b;
+      box-shadow: 0 0 7px rgba(245, 158, 11, 0.7);
+    }
+    .action-dot--purple {
+      background-color: #a855f7;
+      box-shadow: 0 0 7px rgba(168, 85, 247, 0.7);
+    }
+    .action-dot--neutral {
+      background-color: #94a3b8;
+      box-shadow: 0 0 5px rgba(148, 163, 184, 0.5);
+    }
+
+    .action-title-text {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      letter-spacing: -0.01em;
+      line-height: 1.3;
+    }
+
+    .module-subtitle-text {
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--text-dim);
+      padding-left: 13.5px;
+      letter-spacing: 0.01em;
+      line-height: 1.2;
+    }
+
+    /* Operational Details & Diff Elements */
+    .diff-wrapper {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .diff-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 12px;
+      flex-wrap: wrap;
+    }
+    .diff-key {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      font-weight: 600;
+      color: #a78bfa;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+    .val-pill {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      font-weight: 500;
+      padding: 2px 7px;
+      border-radius: 4px;
+    }
+    .val-pill--old {
+      background: rgba(239, 68, 68, 0.1);
+      border: 1px solid rgba(239, 68, 68, 0.22);
+      color: #fca5a5;
+      text-decoration: line-through;
+    }
+    .val-pill--new {
+      background: rgba(16, 185, 129, 0.1);
+      border: 1px solid rgba(16, 185, 129, 0.22);
+      color: #6ee7b7;
+    }
+    .val-pill--neutral {
+      background: rgba(124, 58, 237, 0.08);
+      border: 1px solid rgba(124, 58, 237, 0.2);
+      color: #c084fc;
+    }
+
+    .detail-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
       color: var(--text-muted);
       background: rgba(255, 255, 255, 0.02);
       border: 1px solid var(--border);
-      padding: 3px 6px;
-      border-radius: 4px;
-      white-space: nowrap;
+      padding: 4px 10px;
+      border-radius: 6px;
     }
 
-    /* Tabular Timestamp style */
-    .timestamp-code {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-      font-variant-numeric: tabular-nums;
-      font-size: 12px;
-      color: var(--text-muted);
-      font-weight: 500;
+    /* Verification Status Pill */
+    .status-dot-pulse {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background-color: #10b981;
+      display: inline-block;
+      animation: pulseGlow 2s infinite ease-in-out;
     }
 
-    /* Row Hover Interaction */
+    /* Row Hover Transition */
     .data-table tr {
       transition: background-color 0.2s ease;
+      cursor: pointer;
+    }
+    .data-table tr:hover {
+      background: rgba(124, 58, 237, 0.04);
+    }
+
+    /* Inspect Modal */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.75);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    .modal-overlay.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .audit-modal-card {
+      background: #12121a;
+      border: 1px solid rgba(124, 58, 237, 0.25);
+      border-radius: 14px;
+      width: 90%;
+      max-width: 620px;
+      padding: 26px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5), 0 0 30px rgba(124, 58, 237, 0.1);
+      position: relative;
+    }
+    .audit-modal-code {
+      background: #09090e;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 8px;
+      padding: 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      color: #e2e8f0;
+      max-height: 240px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+      line-height: 1.6;
+    }
+
+    /* Empty state */
+    .audit-empty-state {
+      text-align: center;
+      padding: 48px 20px;
+      color: var(--text-muted);
+    }
+    .audit-empty-state svg {
+      width: 44px;
+      height: 44px;
+      color: var(--text-dim);
+      margin-bottom: 12px;
+      opacity: 0.6;
     }
   </style>
 </head>
 <body>
-    <!-- -- Navbar ------------------------------------------------------- -->
+  <!-- -- Navbar ------------------------------------------------------- -->
   <nav class="navbar" id="navbar">
     <div class="navbar-left">
       <div class="navbar-logo">
@@ -101,7 +494,17 @@
     </div>
     
     <div class="navbar-right">
-      <div class="nav-bell" onclick="window.location.href='alerts.html'">
+            <!-- Theme Toggle Pill -->
+      <button class="nav-theme-toggle" id="nav-theme-toggle" aria-label="Toggle Theme" title="Switch Theme (Light / Dark)" onclick="toggleAdminTheme()">
+        <svg class="theme-icon sun-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <circle cx="12" cy="12" r="4.5"/>
+          <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41m14.14-14.14l-1.41 1.41"/>
+        </svg>
+        <svg class="theme-icon moon-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+      </button>
+<div class="nav-bell" onclick="window.location.href='alerts.html'">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
           <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" />
         </svg>
@@ -132,27 +535,147 @@
   </nav>
 
   <main class="main-content">
-    <header class="page-header" style="margin-bottom: 28px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+    <header class="page-header" style="margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;">
       <div>
         <h1 class="page-title" style="font-size: 24px; font-weight: 700; background: linear-gradient(135deg, #c084fc 0%, #6366f1 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin: 0;">System Audit Log</h1>
-        <p style="font-size: 13px; color: var(--text-muted); margin-top: 4px; margin-bottom: 0;">Chronological history of admin panel operations, configuration adjustments, and system events.</p>
+        <p style="font-size: 13px; color: var(--text-muted); margin-top: 4px; margin-bottom: 0;">Comprehensive administrative event ledger, security provenance, and system modification telemetry.</p>
       </div>
-      <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
-        <button class="btn-secondary" onclick="loadAuditLogs()" style="display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 16px; border-radius: var(--radius-sm); font-weight: 600; margin: 0;">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 4px;"><path d="M23 4v6h-6M1 20v-6h6M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+      <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+        <button class="btn-secondary" onclick="loadAuditLogs(true)" style="display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 16px; border-radius: var(--radius-sm); font-weight: 600; margin: 0;">
+          <svg id="refresh-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6M1 20v-6h6M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
           Refresh
+        </button>
+        <button class="btn-primary" onclick="exportAuditCSV()" style="display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 16px; border-radius: var(--radius-sm); font-weight: 600; margin: 0;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Export CSV
         </button>
       </div>
     </header>
 
+    <!-- Executive KPI Metric Cards -->
+    <section class="stats-grid" id="audit-stats-grid">
+      <div class="stat-card" id="card-total-ops">
+        <div class="stat-left">
+          <div class="stat-icon stat-icon--purple">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"/>
+            </svg>
+          </div>
+          <div class="stat-info">
+            <span class="stat-value" id="val-total-ops">—</span>
+            <span class="stat-label">Total Operations</span>
+            <span class="stat-change stat-change--purple" id="sub-total-ops">Event ledger trail</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="stat-card" id="card-auth-ops">
+        <div class="stat-left">
+          <div class="stat-icon stat-icon--blue">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z"/>
+            </svg>
+          </div>
+          <div class="stat-info">
+            <span class="stat-value" id="val-auth-ops">—</span>
+            <span class="stat-label">Auth & Sessions</span>
+            <span class="stat-change stat-change--blue" id="sub-auth-ops">Admin access logs</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="stat-card" id="card-faculty-ops">
+        <div class="stat-left">
+          <div class="stat-icon stat-icon--green">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M18 18.72a9.094 9.094 0 003.741-.479 3 3 0 00-4.682-2.72m.94 3.198l.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0112 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 016 18.719m12 0a5.971 5.971 0 00-.941-3.197m0 0A5.995 5.995 0 0012 12.75a5.995 5.995 0 00-5.058 2.772m0 0a3 3 0 00-4.681 2.72 8.986 8.986 0 003.74.477m.999-3.199a5.971 5.971 0 00-.94 3.197M15 6.75a3 3 0 11-6 0 3 3 0 016 0zm6 3a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0zm-13.5 0a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0z"/>
+            </svg>
+          </div>
+          <div class="stat-info">
+            <span class="stat-value" id="val-faculty-ops">—</span>
+            <span class="stat-label">Faculty Registry</span>
+            <span class="stat-change stat-change--green" id="sub-faculty-ops">Staff profile ops</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="stat-card" id="card-config-ops">
+        <div class="stat-left">
+          <div class="stat-icon stat-icon--amber">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-9.75 0h9.75"/>
+            </svg>
+          </div>
+          <div class="stat-info">
+            <span class="stat-value" id="val-config-ops">—</span>
+            <span class="stat-label">System & Security</span>
+            <span class="stat-change stat-change--amber" id="sub-config-ops">Policies & hardware</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Unified Executive Filter Console -->
+    <div class="filter-bar">
+      <div class="search-wrapper">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input type="text" id="filter-search" class="filter-input" placeholder="Search Admin ID, action, or details..." oninput="debounceApplyFilters()" autocomplete="off" />
+      </div>
+
+      <!-- Action Category Filter -->
+      <div class="uiverse-select filter-select-custom" id="filter-category" style="width:175px">
+        <div class="uiverse-selected">
+          <span class="uiverse-selected-text">All Categories</span>
+          <svg xmlns="http://www.w3.org/2000/svg" height="1em" viewBox="0 0 512 512" class="uiverse-arrow"><path d="M233.4 406.6c12.5 12.5 32.8 12.5 45.3 0l192-192c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L256 338.7 86.6 169.4c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3l192 192z"></path></svg>
+        </div>
+        <div class="uiverse-options">
+          <div title="All Categories"><input id="cat-all" value="" name="filter-category" type="radio" checked onchange="applyFilters()"><label class="uiverse-option" for="cat-all" data-txt="All Categories">All Categories</label></div>
+          <div title="Authentication"><input id="cat-auth" value="auth" name="filter-category" type="radio" onchange="applyFilters()"><label class="uiverse-option" for="cat-auth" data-txt="Authentication">Authentication</label></div>
+          <div title="Faculty Registry"><input id="cat-fac" value="faculty" name="filter-category" type="radio" onchange="applyFilters()"><label class="uiverse-option" for="cat-fac" data-txt="Faculty Registry">Faculty Registry</label></div>
+          <div title="System Config"><input id="cat-cfg" value="config" name="filter-category" type="radio" onchange="applyFilters()"><label class="uiverse-option" for="cat-cfg" data-txt="System Config">System Config</label></div>
+          <div title="Security & Device"><input id="cat-sec" value="security" name="filter-category" type="radio" onchange="applyFilters()"><label class="uiverse-option" for="cat-sec" data-txt="Security & Device">Security & Device</label></div>
+          <div title="Leave Approvals"><input id="cat-lea" value="leaves" name="filter-category" type="radio" onchange="applyFilters()"><label class="uiverse-option" for="cat-lea" data-txt="Leave Approvals">Leave Approvals</label></div>
+        </div>
+      </div>
+
+      <!-- Admin Authority Filter -->
+      <div class="uiverse-select filter-select-custom" id="filter-admin" style="width:150px">
+        <div class="uiverse-selected">
+          <span class="uiverse-selected-text">All Admins</span>
+          <svg xmlns="http://www.w3.org/2000/svg" height="1em" viewBox="0 0 512 512" class="uiverse-arrow"><path d="M233.4 406.6c12.5 12.5 32.8 12.5 45.3 0l192-192c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L256 338.7 86.6 169.4c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3l192 192z"></path></svg>
+        </div>
+        <div class="uiverse-options" id="filter-admin-options">
+          <div title="All Admins"><input id="adm-all" value="" name="filter-admin" type="radio" checked onchange="applyFilters()"><label class="uiverse-option" for="adm-all" data-txt="All Admins">All Admins</label></div>
+        </div>
+      </div>
+
+      <!-- Date Range Picker -->
+      <div class="filter-date-range">
+        <span>From</span>
+        <input type="date" id="filter-date-from" onchange="applyFilters()" />
+        <span>To</span>
+        <input type="date" id="filter-date-to" onchange="applyFilters()" />
+      </div>
+
+      <button class="btn-secondary" onclick="resetFilters()">Clear</button>
+
+      <div class="filter-counter">
+        <span>Showing <strong id="filter-count-current">0</strong> of <strong id="filter-count-total">0</strong></span>
+      </div>
+    </div>
+
+    <!-- Audit Ledger Table -->
     <div class="table-wrapper">
-      <table class="data-table">
+      <table class="data-table" id="audit-table">
         <thead>
           <tr>
             <th>Timestamp</th>
-            <th>Admin ID</th>
-            <th>Action</th>
-            <th>Details</th>
+            <th>Admin Authority</th>
+            <th>Action & Module</th>
+            <th>Operational Details</th>
           </tr>
         </thead>
         <tbody id="audit-tbody">
@@ -160,53 +683,414 @@
         </tbody>
       </table>
     </div>
+
+    <!-- Institutional Pagination -->
+    <div class="pagination" id="audit-pagination" style="display: none;">
+      <button class="btn-secondary" id="prev-btn" onclick="changePage(-1)" disabled>&larr; Prev</button>
+      <span id="page-info">Page 1 of 1</span>
+      <button class="btn-secondary" id="next-btn" onclick="changePage(1)">Next &rarr;</button>
+    </div>
   </main>
 
-  <script src="js/api.js?v=1028"></script>
-  <script src="js/app.js?v=1028"></script>
+  <!-- Deep Audit Inspection Modal -->
+  <div class="modal-overlay" id="audit-inspect-modal" onclick="closeInspectModal(event)">
+    <div class="audit-modal-card" onclick="event.stopPropagation()">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:18px;">
+        <div>
+          <div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">
+            <span class="badge" id="modal-action-badge">ACTION</span>
+            <span class="reg-id-code" id="modal-admin-id">ADM001</span>
+          </div>
+          <h2 style="font-size:18px; font-weight:700; color:var(--text); margin:0;">Audit Record Inspector</h2>
+        </div>
+        <button class="btn-icon" onclick="closeInspectModal()" style="display:flex; align-items:center; justify-content:center; width:30px; height:30px; color:var(--text-muted); cursor:pointer; background:transparent; border:none; border-radius:6px;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+      </div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:18px; font-size:12px;">
+        <div style="background:rgba(255,255,255,0.02); padding:10px 14px; border-radius:8px; border:1px solid rgba(255,255,255,0.05);">
+          <span style="color:var(--text-muted); display:block; margin-bottom:4px;">Recorded Timestamp (Local)</span>
+          <span style="color:var(--text); font-weight:600;" id="modal-time-local">—</span>
+        </div>
+        <div style="background:rgba(255,255,255,0.02); padding:10px 14px; border-radius:8px; border:1px solid rgba(255,255,255,0.05);">
+          <span style="color:var(--text-muted); display:block; margin-bottom:4px;">ISO Standard (UTC)</span>
+          <span style="font-family:monospace; color:#a78bfa;" id="modal-time-utc">—</span>
+        </div>
+      </div>
+
+      <div style="margin-bottom:16px;">
+        <span style="font-size:11px; font-weight:600; text-transform:uppercase; color:var(--text-muted); letter-spacing:0.5px; display:block; margin-bottom:8px;">Structured Payload Data</span>
+        <pre class="audit-modal-code" id="modal-payload-code">Loading...</pre>
+      </div>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; border-top:1px solid rgba(255,255,255,0.06); padding-top:16px;">
+        <div style="display:flex; align-items:center; gap:6px; font-size:12px; color:#10b981;">
+          <span class="status-dot-pulse"></span>
+          <span>Cryptographically Logged &amp; Verified</span>
+        </div>
+        <button class="btn-secondary" onclick="closeInspectModal()" style="height:34px; padding:0 14px; font-size:12px;">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/api.js?v=2026"></script>
+  <script src="js/app.js?v=2026"></script>
   <script>
-    async function loadAuditLogs() {
-      const data = await api('/admin/logs');
-      if (!data) return;
+    // ── Global State ──────────────────────────────────────────────────────────
+    let rawAuditLogs = [];
+    let filteredAuditLogs = [];
+    let currentPage = 1;
+    const PAGE_SIZE = 25;
+    let searchDebounceTimer = null;
+
+    // ── Data Fetching & Initialization ────────────────────────────────────────
+    async function loadAuditLogs(isUserRefresh = false) {
+      const refreshIcon = document.getElementById('refresh-icon');
+      if (refreshIcon && isUserRefresh) {
+        refreshIcon.style.animation = 'spin 0.6s linear';
+        setTimeout(() => { refreshIcon.style.animation = ''; }, 600);
+      }
 
       const tbody = document.getElementById('audit-tbody');
-      
-      if (!data.length) {
-        tbody.innerHTML = '<tr><td colspan="4" class="td-loading">No audit records found.</td></tr>';
+      if (rawAuditLogs.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="4" class="td-loading"><div class="gear-loader"></div></td></tr>';
+      }
+
+      try {
+        const data = await api('/admin/logs');
+        if (!data) return;
+
+        rawAuditLogs = Array.isArray(data) ? data : (data.logs || []);
+        
+        // Populate Admin dropdown dynamically
+        populateAdminFilterOptions();
+
+        // Calculate and render executive KPI cards
+        updateAuditMetrics();
+
+        // Apply filters & render
+        applyFilters();
+      } catch (err) {
+        console.error('Failed to load audit logs:', err);
+        tbody.innerHTML = '<tr><td colspan="4" class="td-loading" style="color:#ef4444;">Failed to load audit logs. Please try again.</td></tr>';
+      }
+    }
+
+    // ── KPI Metrics Calculation ───────────────────────────────────────────────
+    function updateAuditMetrics() {
+      const total = rawAuditLogs.length;
+      let authCount = 0;
+      let facultyCount = 0;
+      let configCount = 0;
+
+      rawAuditLogs.forEach(log => {
+        const cat = getActionCategory(log.action).id;
+        if (cat === 'auth') authCount++;
+        else if (cat === 'faculty') facultyCount++;
+        else if (cat === 'config' || cat === 'security' || cat === 'leaves') configCount++;
+      });
+
+      document.getElementById('val-total-ops').textContent = total.toLocaleString();
+      document.getElementById('val-auth-ops').textContent = authCount.toLocaleString();
+      document.getElementById('val-faculty-ops').textContent = facultyCount.toLocaleString();
+      document.getElementById('val-config-ops').textContent = configCount.toLocaleString();
+
+      document.getElementById('sub-total-ops').textContent = `${total} Immutable events`;
+      document.getElementById('sub-auth-ops').textContent = `${Math.round(total ? (authCount / total) * 100 : 0)}% of total traffic`;
+      document.getElementById('sub-faculty-ops').textContent = `${facultyCount} Registry modifications`;
+      document.getElementById('sub-config-ops').textContent = `${configCount} System adjustments`;
+    }
+
+    // ── Admin Filter Options ──────────────────────────────────────────────────
+    function populateAdminFilterOptions() {
+      const optionsContainer = document.getElementById('filter-admin-options');
+      if (!optionsContainer) return;
+
+      const adminSet = new Set();
+      rawAuditLogs.forEach(l => {
+        if (l.admin_reg_no) adminSet.add(l.admin_reg_no.trim());
+      });
+
+      let html = `<div title="All Admins"><input id="adm-all" value="" name="filter-admin" type="radio" checked onchange="applyFilters()"><label class="uiverse-option" for="adm-all" data-txt="All Admins">All Admins</label></div>`;
+      Array.from(adminSet).sort().forEach((adm, idx) => {
+        const id = `adm-opt-${idx}`;
+        html += `<div title="${escHtml(adm)}"><input id="${id}" value="${escHtml(adm)}" name="filter-admin" type="radio" onchange="applyFilters()"><label class="uiverse-option" for="${id}" data-txt="${escHtml(adm)}">${escHtml(adm)}</label></div>`;
+      });
+
+      optionsContainer.innerHTML = html;
+      if (typeof initUiverseSelects === 'function') {
+        const sel = document.getElementById('filter-admin');
+        if (sel) {
+          sel.removeAttribute('data-initialized');
+          initUiverseSelects();
+        }
+      }
+    }
+
+    // ── Category & Action Classification ──────────────────────────────────────
+    function formatActionTitle(action) {
+      if (!action) return 'Unknown Action';
+      const customMap = {
+        'LOGIN': 'Admin Login',
+        'LOGOUT': 'Admin Logout',
+        'RESET_ALL_DEVICES': 'Reset All Devices',
+        'RELEASE_DEVICE': 'Release Device Lock',
+        'RESET_TEMP_PASSWORD': 'Reset Temp Password',
+        'ALLOW_FACE_REREGISTER': 'Allow Face Re-Enroll',
+        'UPDATE_SETTINGS': 'Update System Settings',
+        'IMPORT_TEACHERS': 'Bulk Import Faculty',
+        'ADD_TEACHER': 'Register Faculty',
+        'UPDATE_TEACHER': 'Update Faculty Profile',
+        'DELETE_TEACHER': 'Delete Faculty Member',
+        'UPDATE_LEAVES': 'Adjust Leave Quota',
+        'CREATE_ADMIN': 'Create Administrator',
+        'UPDATE_ADMIN': 'Update Administrator',
+        'DELETE_ADMIN': 'Remove Administrator',
+        'TRIGGER_AUTO_ABSENT': 'Trigger Auto-Absent Run',
+        'CREATE_HOLIDAY': 'Create Academic Holiday',
+        'DELETE_HOLIDAY': 'Remove Holiday'
+      };
+      if (customMap[action]) return customMap[action];
+      return action
+        .replace(/_/g, ' ')
+        .toLowerCase()
+        .replace(/\b\w/g, c => c.toUpperCase());
+    }
+
+    function getActionDotClass(action, cat) {
+      const act = (action || '').toUpperCase();
+      // Destructive / Critical security actions
+      if (act.includes('DELETE') || act.includes('REMOVE') || act.includes('RESET_ALL') || act.includes('PURGE') || act.includes('WIPE')) {
+        return 'action-dot--danger';
+      }
+      // Creation / Registration actions
+      if (act.includes('ADD') || act.includes('CREATE') || act.includes('IMPORT') || act.includes('ENROLL')) {
+        return 'action-dot--success';
+      }
+      // Authentication & Sessions
+      if (act.includes('LOGIN') || act.includes('LOGOUT') || act.includes('AUTH')) {
+        return 'action-dot--auth';
+      }
+      // Leaves & Quota
+      if (act.includes('LEAVE')) {
+        return 'action-dot--purple';
+      }
+      // Modifications & Configuration
+      if (act.includes('UPDATE') || act.includes('SETTING') || act.includes('CONFIG') || act.includes('ALLOW') || act.includes('RELEASE') || act.includes('TRIGGER')) {
+        return 'action-dot--warning';
+      }
+      // Fallback matching category badgeType
+      if (cat && cat.badgeType === 'error') return 'action-dot--danger';
+      if (cat && cat.badgeType === 'success') return 'action-dot--success';
+      if (cat && cat.badgeType === 'purple') return 'action-dot--auth';
+      if (cat && cat.badgeType === 'warning') return 'action-dot--warning';
+      if (cat && cat.badgeType === 'primary') return 'action-dot--purple';
+      return 'action-dot--neutral';
+    }
+
+    function getActionCategory(action) {
+      const act = (action || '').toUpperCase().replace(/ /g, '_');
+      if (act.includes('LOGIN') || act.includes('LOGOUT') || act.includes('AUTH') || act.includes('PASSWORD')) {
+        return { id: 'auth', label: 'Authentication', badgeType: 'purple' };
+      }
+      if (act.includes('TEACHER') || act.includes('FACULTY') || act.includes('ENROLL') || act.includes('FACE')) {
+        return { id: 'faculty', label: 'Faculty Registry', badgeType: 'success' };
+      }
+      if (act.includes('LEAVE')) {
+        return { id: 'leaves', label: 'Leave Control', badgeType: 'primary' };
+      }
+      if (act.includes('ADMIN') || act.includes('DEVICE') || act.includes('RESET') || act.includes('SECURITY')) {
+        return { id: 'security', label: 'Security & Device', badgeType: 'error' };
+      }
+      if (act.includes('SETTING') || act.includes('GEOFENCE') || act.includes('POLYGON') || act.includes('CONFIG') || act.includes('RADIUS') || act.includes('HOLIDAY') || act.includes('ABSENT')) {
+        return { id: 'config', label: 'System Config', badgeType: 'warning' };
+      }
+      return { id: 'general', label: 'System Audit', badgeType: 'neutral' };
+    }
+
+    function getAdminRoleLabel(adminRegNo) {
+      if (!adminRegNo) return 'System Service';
+      const regUpper = adminRegNo.toUpperCase();
+      if (regUpper === 'ADM001' || regUpper.includes('HEAD')) return 'Head Administrator';
+      return 'System Administrator';
+    }
+
+    function getTimeAgo(dateStr) {
+      if (!dateStr) return '';
+      const d = new Date(dateStr);
+      if (isNaN(d.getTime())) return '';
+      const now = new Date();
+      const diffSec = Math.floor((now - d) / 1000);
+      if (diffSec < 60) return 'Just now';
+      const diffMin = Math.floor(diffSec / 60);
+      if (diffMin < 60) return `${diffMin}m ago`;
+      const diffHr = Math.floor(diffMin / 60);
+      if (diffHr < 24) return `${diffHr}h ago`;
+      const diffDays = Math.floor(diffHr / 24);
+      if (diffDays === 1) return 'Yesterday';
+      if (diffDays < 30) return `${diffDays}d ago`;
+      return `${Math.floor(diffDays / 30)}mo ago`;
+    }
+
+    // ── Search & Filter Logic ─────────────────────────────────────────────────
+    function debounceApplyFilters() {
+      clearTimeout(searchDebounceTimer);
+      searchDebounceTimer = setTimeout(applyFilters, 200);
+    }
+
+    function applyFilters() {
+      const search = (document.getElementById('filter-search').value || '').trim().toLowerCase();
+      const category = (typeof getUiverseSelectValue === 'function' ? getUiverseSelectValue('filter-category') : '') || '';
+      const admin = (typeof getUiverseSelectValue === 'function' ? getUiverseSelectValue('filter-admin') : '') || '';
+      const dateFrom = document.getElementById('filter-date-from').value;
+      const dateTo = document.getElementById('filter-date-to').value;
+
+      const fromTime = dateFrom ? new Date(dateFrom + 'T00:00:00').getTime() : null;
+      const toTime = dateTo ? new Date(dateTo + 'T23:59:59.999').getTime() : null;
+
+      filteredAuditLogs = rawAuditLogs.filter(log => {
+        // Search term check
+        if (search) {
+          const regMatch = (log.admin_reg_no || '').toLowerCase().includes(search);
+          const cat = getActionCategory(log.action);
+          const actMatch = (log.action || '').toLowerCase().includes(search) ||
+                           formatActionTitle(log.action).toLowerCase().includes(search) ||
+                           cat.label.toLowerCase().includes(search);
+          let detailMatch = false;
+          if (log.details) {
+            const detailStr = typeof log.details === 'object' ? JSON.stringify(log.details).toLowerCase() : String(log.details).toLowerCase();
+            detailMatch = detailStr.includes(search);
+          }
+          if (!regMatch && !actMatch && !detailMatch) return false;
+        }
+
+        // Category filter
+        if (category) {
+          const logCat = getActionCategory(log.action).id;
+          if (logCat !== category) return false;
+        }
+
+        // Admin filter
+        if (admin && (log.admin_reg_no || '').trim() !== admin) {
+          return false;
+        }
+
+        // Date range
+        if (fromTime || toTime) {
+          const logTime = new Date(log.timestamp).getTime();
+          if (fromTime && logTime < fromTime) return false;
+          if (toTime && logTime > toTime) return false;
+        }
+
+        return true;
+      });
+
+      // Update counters
+      document.getElementById('filter-count-current').textContent = filteredAuditLogs.length.toLocaleString();
+      document.getElementById('filter-count-total').textContent = rawAuditLogs.length.toLocaleString();
+
+      currentPage = 1;
+      renderTable();
+    }
+
+    function resetFilters() {
+      document.getElementById('filter-search').value = '';
+      document.getElementById('filter-date-from').value = '';
+      document.getElementById('filter-date-to').value = '';
+
+      if (typeof setUiverseSelectValue === 'function') {
+        setUiverseSelectValue('filter-category', '');
+        setUiverseSelectValue('filter-admin', '');
+      }
+
+      applyFilters();
+    }
+
+    // ── Table Rendering & Pagination ──────────────────────────────────────────
+    function renderTable() {
+      const tbody = document.getElementById('audit-tbody');
+      const pagination = document.getElementById('audit-pagination');
+
+      if (!filteredAuditLogs.length) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="4" class="audit-empty-state">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"/>
+              </svg>
+              <div style="font-size:15px; font-weight:600; color:var(--text); margin-bottom:4px;">No Audit Events Found</div>
+              <div style="font-size:13px; color:var(--text-muted);">No records match your active search terms or filter criteria.</div>
+            </td>
+          </tr>`;
+        pagination.style.display = 'none';
         return;
       }
 
-      const actionColors = {
-        LOGIN:            'purple',
-        CREATE_ADMIN:     'success',
-        DELETE_ADMIN:     'error',
-        ADD_TEACHER:      'success',
-        DELETE_TEACHER:   'error',
-        UPDATE_TEACHER:   'primary',
-        UPDATE_SETTINGS:  'warning',
-        UPDATE_LEAVES:    'primary',
-      };
+      const totalPages = Math.ceil(filteredAuditLogs.length / PAGE_SIZE) || 1;
+      if (currentPage > totalPages) currentPage = totalPages;
 
-      tbody.innerHTML = data.map(log => {
-        const detailsHtml = renderDetails(log.details);
-        const actionKey   = (log.action || '').toUpperCase().replace(/ /g, '_');
-        const badgeType   = actionColors[actionKey] || 'neutral';
-        const actionLabel = log.action.replace(/_/g, ' ');
+      const startIndex = (currentPage - 1) * PAGE_SIZE;
+      const pageLogs = filteredAuditLogs.slice(startIndex, startIndex + PAGE_SIZE);
+
+      tbody.innerHTML = pageLogs.map((log, index) => {
+        const cat = getActionCategory(log.action);
+        const actionTitle = formatActionTitle(log.action);
+        const dotClass = getActionDotClass(log.action, cat);
+        const detailsHtml = renderDetails(log.details || log.detail);
+        const timeAgo = getTimeAgo(log.timestamp);
+        const roleLabel = getAdminRoleLabel(log.admin_reg_no);
+        const logId = log.id || `idx-${startIndex + index}`;
+
         return `
-        <tr>
-          <td><span class="timestamp-code">${formatDt(log.timestamp)}</span></td>
-          <td><span class="reg-id-code">${escHtml(log.admin_reg_no)}</span></td>
-          <td><span class="badge badge--${badgeType}">${escHtml(actionLabel)}</span></td>
-          <td style="font-size:13px; color:var(--text-muted); line-height:1.6; white-space:normal; word-break:break-word;">${detailsHtml}</td>
+        <tr onclick="openInspectModal('${logId}', ${startIndex + index})">
+          <td>
+            <div class="timestamp-code">${formatDt(log.timestamp)}</div>
+            <div class="time-ago-tag">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              <span>${timeAgo}</span>
+            </div>
+          </td>
+          <td>
+            <span class="reg-id-code">${escHtml(log.admin_reg_no || 'SYSTEM')}</span>
+            <div class="admin-role-hint">${escHtml(roleLabel)}</div>
+          </td>
+          <td>
+            <div class="action-module-cell">
+              <div class="action-title-row">
+                <span class="action-dot ${dotClass}"></span>
+                <span class="action-title-text">${escHtml(actionTitle)}</span>
+              </div>
+              <div class="module-subtitle-text">${escHtml(cat.label)}</div>
+            </div>
+          </td>
+          <td>
+            <div style="font-size:13px; line-height:1.5;">${detailsHtml}</div>
+          </td>
         </tr>`;
       }).join('');
+
+      // Update Pagination Controls
+      if (totalPages > 1) {
+        pagination.style.display = 'flex';
+        document.getElementById('page-info').textContent = `Page ${currentPage} of ${totalPages}`;
+        document.getElementById('prev-btn').disabled = currentPage === 1;
+        document.getElementById('next-btn').disabled = currentPage === totalPages;
+      } else {
+        pagination.style.display = 'none';
+      }
     }
 
-    // ── Rendering helpers ──────────────────────────────────────────────────────
+    function changePage(delta) {
+      const totalPages = Math.ceil(filteredAuditLogs.length / PAGE_SIZE) || 1;
+      currentPage += delta;
+      if (currentPage < 1) currentPage = 1;
+      if (currentPage > totalPages) currentPage = totalPages;
+      renderTable();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
 
-    // Try to parse a Python-style dict string like {'k': 'v', 'n': 3}
+    // ── Details Rendering & Diffs ─────────────────────────────────────────────
     function parsePyDict(s) {
-      if (!s) return null;
+      if (!s || typeof s !== 'string') return null;
       s = s.trim();
       if (!s.startsWith('{') || !s.endsWith('}')) return null;
       try {
@@ -219,77 +1103,179 @@
       } catch(e) { return null; }
     }
 
-    // A coloured pill for a value
-    function valPill(v) {
+    function valPill(v, type = 'neutral') {
       const s = v === null ? 'None' : String(v);
-      return `<span style="font-family:monospace; background:rgba(99,102,241,0.15); color:var(--primary); padding:2px 8px; border-radius:4px; font-size:12px;">${escHtml(s)}</span>`;
+      return `<span class="val-pill val-pill--${type}">${escHtml(s)}</span>`;
     }
 
-    // One row: FIELD_NAME  [old] → [new]
     function diffRow(field, oldVal, newVal) {
-      const arrow = `<span style="color:var(--purple); font-weight:bold; margin:0 6px; font-size:14px;">→</span>`;
-      const label = `<span style="font-size:11px; font-weight:600; color:var(--text-muted); letter-spacing:0.5px; text-transform:uppercase; min-width:180px; display:inline-block;">${escHtml(field)}</span>`;
-      const from  = (oldVal !== undefined && oldVal !== null && oldVal !== '') ? valPill(oldVal) + arrow : '';
-      return `<div style="display:flex; align-items:center; gap:4px; padding:5px 2px; border-bottom:1px solid rgba(255,255,255,0.04);">${label}${from}${valPill(newVal)}</div>`;
-    }
-
-    // Render one setting change value (may be "old -> new" string or scalar)
-    function renderChange(key, valStr) {
-      if (!valStr && valStr !== 0) return diffRow(key, undefined, valStr);
-
-      const arrowIdx = valStr.indexOf(' -> ');
-      if (arrowIdx === -1) {
-        // No arrow — simple new value or info string
-        return diffRow(key, undefined, valStr);
-      }
-
-      const oldStr = valStr.substring(0, arrowIdx).trim();
-      const newStr = valStr.substring(arrowIdx + 4).trim();
-
-      const oldDict = parsePyDict(oldStr);
-      const newDict = parsePyDict(newStr);
-
-      if (oldDict && newDict) {
-        // Both are dicts — show only keys that changed
-        let rows = '';
-        const allKeys = new Set([...Object.keys(oldDict), ...Object.keys(newDict)]);
-        allKeys.forEach(k => {
-          const ov = oldDict[k];
-          const nv = newDict[k];
-          if (JSON.stringify(ov) !== JSON.stringify(nv)) {
-            rows += diffRow(`${key}  ›  ${k}`, ov, nv);
-          }
-        });
-        return rows || diffRow(key, oldStr, newStr);
-      }
-
-      // Scalar old -> new
-      return diffRow(key, oldStr, newStr);
+      const arrow = `<span style="color:var(--primary); font-weight:700; margin:0 4px;">→</span>`;
+      const label = `<span class="diff-key">${escHtml(field)}:</span>`;
+      const from = (oldVal !== undefined && oldVal !== null && oldVal !== '') ? valPill(oldVal, 'old') + arrow : '';
+      return `<div class="diff-row">${label} ${from}${valPill(newVal, 'new')}</div>`;
     }
 
     function renderDetails(details) {
-      if (!details) return '<span style="color:var(--text-muted);">—</span>';
+      if (!details && details !== 0) return '<span style="color:var(--text-dim);">—</span>';
 
-      // Try to parse outer JSON envelope
-      if (details.startsWith('{')) {
+      // 1. If details is already an object (JSON API response or parsed dict)
+      if (typeof details === 'object' && details !== null) {
+        // Case: Login session with IP and device
+        if (details.ip || details.device) {
+          return `
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              ${details.ip ? `<span class="detail-tag"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="8" rx="2" ry="2"/><rect x="2" y="14" width="20" height="8" rx="2" ry="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg> ${escHtml(details.ip)}</span>` : ''}
+              ${details.device ? `<span class="detail-tag"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg> ${escHtml(details.device)}</span>` : ''}
+              <span style="font-size:12px; color:var(--text-dim);">Authenticated web portal session</span>
+            </div>`;
+        }
+
+        // Case: Single field diff { field, old, new }
+        if (details.field && (details.old !== undefined || details.new !== undefined)) {
+          return `<div class="diff-wrapper">${diffRow(details.field, details.old, details.new)}</div>`;
+        }
+
+        // Case: Faculty Registry action { reg_no, name, dept }
+        if (details.reg_no && details.name) {
+          return `
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <span class="reg-id-code" style="font-size:11px;">${escHtml(details.reg_no)}</span>
+              <span style="font-weight:600; color:var(--text);">${escHtml(details.name)}</span>
+              ${details.dept ? `<span class="detail-tag">${escHtml(details.dept)}</span>` : ''}
+            </div>`;
+        }
+
+        // Generic object: render key-value chips
+        let rows = Object.entries(details).map(([k, v]) => {
+          if (typeof v === 'object' && v !== null) v = JSON.stringify(v);
+          return `<div class="diff-row"><span class="diff-key">${escHtml(k)}:</span> ${valPill(v, 'neutral')}</div>`;
+        }).join('');
+        return `<div class="diff-wrapper">${rows}</div>`;
+      }
+
+      // 2. If details is a string
+      const str = String(details).trim();
+
+      // Check if it's a JSON string
+      if (str.startsWith('{') && str.endsWith('}')) {
         try {
-          const parsed = JSON.parse(details);
-          let html = '';
-          Object.entries(parsed).forEach(([k, v]) => {
-            html += renderChange(k, String(v ?? ''));
-          });
-          return `<div style="padding:2px 0;">${html}</div>`;
+          const parsed = JSON.parse(str);
+          return renderDetails(parsed);
         } catch(e) {
-          // Broken/truncated outer JSON — just show plain
-          return `<span style="font-family:monospace; font-size:11px; color:var(--text-muted);">${escHtml(details)}</span>`;
+          // Check if Python dict format
+          const pyParsed = parsePyDict(str);
+          if (pyParsed) return renderDetails(pyParsed);
         }
       }
 
-      // Plain text (LOGIN success etc.)
-      return `<span style="font-size:13px; color:var(--text-muted);">${escHtml(details)}</span>`;
+      // Check if it contains "old -> new" diff format
+      if (str.includes(' -> ')) {
+        const parts = str.split(' -> ');
+        return `<div class="diff-wrapper">${diffRow('Modified', parts[0], parts[1])}</div>`;
+      }
+
+      // Plain string with highlighted pills if reg_no exists
+      return `<span style="color:var(--text); font-weight:500;">${escHtml(str)}</span>`;
     }
 
-    initApp('audit', loadAuditLogs);
+    // ── Deep Inspection Modal ─────────────────────────────────────────────────
+    function openInspectModal(logId, index) {
+      const log = filteredAuditLogs[index];
+      if (!log) return;
+
+      const cat = getActionCategory(log.action);
+      const actionTitle = formatActionTitle(log.action);
+      document.getElementById('modal-action-badge').className = `badge badge--${cat.badgeType}`;
+      document.getElementById('modal-action-badge').textContent = actionTitle;
+      document.getElementById('modal-admin-id').textContent = log.admin_reg_no || 'SYSTEM';
+
+      const d = new Date(log.timestamp);
+      document.getElementById('modal-time-local').textContent = isNaN(d.getTime()) ? '—' : d.toLocaleString('en-IN', {
+        dateStyle: 'full', timeStyle: 'medium'
+      });
+      document.getElementById('modal-time-utc').textContent = log.timestamp || '—';
+
+      let payloadDisplay = '';
+      if (typeof log.details === 'object') {
+        payloadDisplay = JSON.stringify(log.details, null, 2);
+      } else if (typeof log.details === 'string') {
+        try {
+          const parsed = JSON.parse(log.details);
+          payloadDisplay = JSON.stringify(parsed, null, 2);
+        } catch(e) {
+          payloadDisplay = log.details;
+        }
+      } else {
+        payloadDisplay = String(log.details || log.detail || 'No additional payload stored.');
+      }
+
+      document.getElementById('modal-payload-code').textContent = payloadDisplay;
+      document.getElementById('audit-inspect-modal').classList.add('active');
+    }
+
+    function closeInspectModal(e) {
+      if (!e || e.target.id === 'audit-inspect-modal' || !e.target) {
+        document.getElementById('audit-inspect-modal').classList.remove('active');
+      }
+    }
+
+    // ── Export to RFC-4180 Compliant CSV ──────────────────────────────────────
+    function exportAuditCSV() {
+      if (!filteredAuditLogs.length) {
+        if (typeof showToast === 'function') showToast('No audit records to export', 'error');
+        else alert('No audit records to export.');
+        return;
+      }
+
+      const headers = ['Timestamp (UTC)', 'Timestamp (Local)', 'Admin ID', 'Admin Role', 'Action', 'Category', 'Details'];
+      const rows = filteredAuditLogs.map(log => {
+        const cat = getActionCategory(log.action).label;
+        const role = getAdminRoleLabel(log.admin_reg_no);
+        const localTime = formatDt(log.timestamp);
+        let detailText = '';
+        if (typeof log.details === 'object' && log.details !== null) {
+          detailText = JSON.stringify(log.details);
+        } else {
+          detailText = String(log.details || log.detail || '');
+        }
+
+        return [
+          log.timestamp || '',
+          localTime,
+          log.admin_reg_no || 'SYSTEM',
+          role,
+          (log.action || '').replace(/_/g, ' '),
+          cat,
+          detailText
+        ].map(val => `"${String(val).replace(/"/g, '""')}"`).join(',');
+      });
+
+      const csvContent = [headers.join(','), ...rows].join('\r\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      const dateTag = new Date().toISOString().slice(0, 10);
+      link.href = url;
+      link.setAttribute('download', `geoface_audit_ledger_${dateTag}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+
+      if (typeof showToast === 'function') {
+        showToast(`Exported ${filteredAuditLogs.length} audit records to CSV`, 'success');
+      }
+    }
+
+    // Escape listener for modal
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        const m = document.getElementById('audit-inspect-modal');
+        if (m && m.classList.contains('active')) m.classList.remove('active');
+      }
+    });
+
+    initApp('audit', () => loadAuditLogs());
   </script>
 </body>
 </html>

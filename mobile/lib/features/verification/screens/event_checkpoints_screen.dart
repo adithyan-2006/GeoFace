@@ -7,9 +7,11 @@ import 'package:intl/intl.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../../core/constants/api_constants.dart';
 import 'checkpoint_finder_screen.dart';
+import '../../../core/theme/app_theme.dart';
 
 class EventCheckpointsScreen extends StatefulWidget {
-  const EventCheckpointsScreen({super.key});
+  final VoidCallback? onBackToHome;
+  const EventCheckpointsScreen({super.key, this.onBackToHome});
 
   @override
   State<EventCheckpointsScreen> createState() => _EventCheckpointsScreenState();
@@ -49,13 +51,24 @@ class _EventCheckpointsScreenState extends State<EventCheckpointsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppTheme.colors(context);
     return Scaffold(
-      backgroundColor: const Color(0xFF121212),
+      backgroundColor: colors.bg,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        title: const Text('Event Checkpoints', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
-        iconTheme: const IconThemeData(color: Colors.white),
+        leading: IconButton(
+          icon: Icon(Icons.arrow_back_ios_new_rounded, color: colors.textPrimary, size: 20),
+          onPressed: () {
+            if (Navigator.canPop(context)) {
+              Navigator.pop(context);
+            } else if (widget.onBackToHome != null) {
+              widget.onBackToHome!();
+            }
+          },
+        ),
+        title: Text('Event Checkpoints', style: TextStyle(fontWeight: FontWeight.bold, color: colors.textPrimary)),
+        iconTheme: IconThemeData(color: colors.textPrimary),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
@@ -72,11 +85,12 @@ class _EventCheckpointsScreenState extends State<EventCheckpointsScreen> {
   }
 
   Widget _buildEmptyState() {
+    final colors = AppTheme.colors(context);
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.event_busy_rounded, size: 80, color: Colors.white.withOpacity(0.1)),
+          Icon(Icons.event_busy_rounded, size: 80, color: colors.textMuted.withValues(alpha: 0.3)),
           const SizedBox(height: 16),
           const Text(
             'No Active Checkpoints',
@@ -86,7 +100,7 @@ class _EventCheckpointsScreenState extends State<EventCheckpointsScreen> {
           Text(
             'There are no seminars or events\nyou are required to attend right now.',
             textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.white.withOpacity(0.5)),
+            style: TextStyle(color: colors.textMuted),
           ),
         ],
       ),
@@ -94,6 +108,7 @@ class _EventCheckpointsScreenState extends State<EventCheckpointsScreen> {
   }
 
   Widget _buildList() {
+    final colors = AppTheme.colors(context);
     return RefreshIndicator(
       onRefresh: _fetchCheckpoints,
       color: const Color(0xFF10B981),
@@ -124,9 +139,10 @@ class _EventCheckpointsScreenState extends State<EventCheckpointsScreen> {
             },
             child: Container(
               decoration: BoxDecoration(
-                color: const Color(0xFF1A1A2E),
+                color: colors.surface,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: isCompulsory ? Colors.red.withOpacity(0.3) : Colors.white.withOpacity(0.05)),
+                border: Border.all(color: isCompulsory ? Colors.red.withValues(alpha: 0.4) : colors.border),
+                boxShadow: colors.cardShadow,
               ),
               padding: const EdgeInsets.all(16),
               child: Row(
@@ -150,8 +166,8 @@ class _EventCheckpointsScreenState extends State<EventCheckpointsScreen> {
                             Expanded(
                               child: Text(
                                 cp['name'],
-                                style: const TextStyle(
-                                  color: Colors.white,
+                                style: TextStyle(
+                                  color: colors.textPrimary,
                                   fontSize: 16,
                                   fontWeight: FontWeight.bold,
                                 ),
@@ -160,13 +176,13 @@ class _EventCheckpointsScreenState extends State<EventCheckpointsScreen> {
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                               decoration: BoxDecoration(
-                                color: isCompulsory ? Colors.red.withOpacity(0.1) : Colors.grey.withOpacity(0.1),
+                                color: isCompulsory ? Colors.red.withValues(alpha: 0.1) : colors.surfaceElevated,
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Text(
                                 isCompulsory ? 'Compulsory' : 'Optional',
                                 style: TextStyle(
-                                  color: isCompulsory ? Colors.redAccent : Colors.white54,
+                                  color: isCompulsory ? Colors.redAccent : colors.textMuted,
                                   fontSize: 10,
                                   fontWeight: FontWeight.bold,
                                 ),

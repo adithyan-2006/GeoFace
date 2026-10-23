@@ -12,7 +12,8 @@ import '../../verification/providers/verification_provider.dart';
 import '../../verification/screens/apply_leave_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key});
+  final VoidCallback? onBackToHome;
+  const ProfileScreen({super.key, this.onBackToHome});
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -91,9 +92,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   void _showImagePickerSheet() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     showModalBottomSheet(
       context: context,
-      backgroundColor: AppTheme.slateLight,
+      backgroundColor: isDark ? AppTheme.slateLight : Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -104,10 +106,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'Update Profile Picture',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: isDark ? Colors.white : const Color(0xFF0F172A),
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
                 ),
@@ -116,7 +118,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Text(
                 '⚠️ This updates your display picture only. Your face registration for attendance verification remains unchanged.',
                 style: TextStyle(
-                  color: Colors.amber.shade300,
+                  color: isDark ? Colors.amber.shade300 : const Color(0xFFB45309),
                   fontSize: 12,
                 ),
               ),
@@ -146,43 +148,44 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _changePassword() async {
+    final oldPw = _oldPasswordCtrl.text.trim();
+    final newPw = _newPasswordCtrl.text.trim();
+    final confirmPw = _confirmPasswordCtrl.text.trim();
+
     setState(() {
       _pwError = null;
       _pwSuccess = null;
     });
 
-    final oldPw = _oldPasswordCtrl.text;
-    final newPw = _newPasswordCtrl.text;
-    final confirmPw = _confirmPasswordCtrl.text;
-
     if (oldPw.isEmpty || newPw.isEmpty || confirmPw.isEmpty) {
-      setState(() => _pwError = 'All password fields are required.');
+      setState(() => _pwError = 'Please fill in all password fields');
       return;
     }
-    if (newPw.length < 8) {
-      setState(() => _pwError = 'New password must be at least 8 characters.');
+    if (newPw.length < 6) {
+      setState(() => _pwError = 'New password must be at least 6 characters');
       return;
     }
     if (newPw != confirmPw) {
-      setState(() => _pwError = 'New passwords do not match.');
+      setState(() => _pwError = 'New passwords do not match');
       return;
     }
 
     setState(() => _isChangingPassword = true);
-
     final auth = context.read<AuthProvider>();
     final success = await auth.updateProfile(password: newPw);
 
     if (mounted) {
-      setState(() => _isChangingPassword = false);
-      if (success) {
-        _oldPasswordCtrl.clear();
-        _newPasswordCtrl.clear();
-        _confirmPasswordCtrl.clear();
-        setState(() => _pwSuccess = 'Password changed successfully!');
-      } else {
-        setState(() => _pwError = auth.errorMessage ?? 'Failed to update password.');
-      }
+      setState(() {
+        _isChangingPassword = false;
+        if (success) {
+          _pwSuccess = 'Password updated successfully!';
+          _oldPasswordCtrl.clear();
+          _newPasswordCtrl.clear();
+          _confirmPasswordCtrl.clear();
+        } else {
+          _pwError = auth.errorMessage ?? 'Failed to update password';
+        }
+      });
     }
   }
 
@@ -196,31 +199,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final picker = ImagePicker();
       final picked = await picker.pickImage(
         source: ImageSource.camera,
-        preferredCameraDevice: CameraDevice.front,
-        maxWidth: 320,
-        maxHeight: 320,
-        imageQuality: 80,
+        maxWidth: 640,
+        maxHeight: 640,
+        imageQuality: 90,
       );
       if (picked == null) return;
 
       setState(() => _isReregisteringFace = true);
-
       final bytes = await picked.readAsBytes();
       final b64 = base64Encode(bytes);
 
       if (!mounted) return;
       final auth = context.read<AuthProvider>();
-      final success = await auth.reregisterFace(b64);
+      final ok = await auth.reregisterFace(b64);
 
       if (mounted) {
         setState(() {
           _isReregisteringFace = false;
-          if (success) {
-            _reregisterSuccess = 'Face registered successfully! Attendance verification will now use your new face scan.';
-            _reregisterError = null;
+          if (ok) {
+            _reregisterSuccess = 'Face re-registered successfully! Verification signature updated.';
           } else {
-            _reregisterError = auth.errorMessage ?? 'Face re-registration failed. Make sure your face is clearly visible.';
-            _reregisterSuccess = null;
+            _reregisterError = auth.errorMessage ?? 'Re-registration failed';
           }
         });
       }
@@ -234,19 +233,49 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  ImageProvider? _getProfileImageProvider(String? profilePic) {
+    if (profilePic == null || profilePic.trim().isEmpty) return null;
+    try {
+      final trimmed = profilePic.trim();
+      if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+        return NetworkImage(trimmed);
+      }
+      final clean = trimmed.replaceAll(RegExp(r'\s+'), '');
+      final b64 = clean.contains(',') ? clean.split(',').last : clean;
+      final bytes = base64Decode(base64.normalize(b64));
+      return MemoryImage(bytes);
+    } catch (e) {
+      debugPrint('Error creating ImageProvider for profilePic: ');
+      return null;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = context.watch<AuthProvider>().currentUser;
     final supportContact = context.watch<VerificationProvider>().supportContact;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      backgroundColor: AppTheme.slate,
+      backgroundColor: isDark ? AppTheme.slate : const Color(0xFFF8FAFC),
       appBar: AppBar(
-        title: const Text('My Profile', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        leading: widget.onBackToHome != null
+            ? IconButton(
+                icon: const Icon(Icons.arrow_back_rounded),
+                onPressed: widget.onBackToHome,
+              )
+            : null,
+        title: Text(
+          'My Profile',
+          style: TextStyle(
+            color: isDark ? Colors.white : const Color(0xFF0F172A),
+            fontWeight: FontWeight.bold,
+          ),
+        ),
         backgroundColor: Colors.transparent,
         elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.white),
-        systemOverlayStyle: SystemUiOverlayStyle.light,
+        iconTheme: IconThemeData(color: isDark ? Colors.white : const Color(0xFF0F172A)),
+        systemOverlayStyle: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       ),
       body: user == null
           ? const Center(child: CustomLoader(color: AppTheme.primary))
@@ -265,7 +294,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 height: 110,
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
-                                  color: AppTheme.slateLight,
+                                  color: isDark ? AppTheme.slateLight : const Color(0xFFF1F5F9),
                                   border: Border.all(color: AppTheme.primary, width: 3),
                                 ),
                                 child: const Center(child: CustomLoader(color: AppTheme.primary)),
@@ -280,27 +309,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     border: Border.all(color: AppTheme.primary, width: 3),
                                     boxShadow: [
                                       BoxShadow(
-                                        color: AppTheme.primary.withValues(alpha: 0.3),
+                                        color: AppTheme.primary.withValues(alpha: isDark ? 0.3 : 0.2),
                                         blurRadius: 20,
                                         spreadRadius: 2,
                                       ),
                                     ],
-                                    image: user.profilePic != null
+                                    image: _getProfileImageProvider(user.profilePic) != null
                                         ? DecorationImage(
-                                            image: MemoryImage(base64Decode(user.profilePic!)),
+                                            image: _getProfileImageProvider(user.profilePic)!,
                                             fit: BoxFit.cover,
                                           )
                                         : null,
-                                    color: AppTheme.slateLight,
+                                    color: isDark ? AppTheme.slateLight : const Color(0xFFF1F5F9),
                                   ),
-                                  child: user.profilePic == null
+                                  child: _getProfileImageProvider(user.profilePic) == null
                                       ? Center(
                                           child: Text(
                                             user.initials,
-                                            style: const TextStyle(
+                                            style: TextStyle(
                                               fontSize: 38,
                                               fontWeight: FontWeight.bold,
-                                              color: Colors.white,
+                                              color: isDark ? Colors.white : const Color(0xFF0F172A),
                                             ),
                                           ),
                                         )
@@ -318,7 +347,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               decoration: BoxDecoration(
                                 color: AppTheme.primary,
                                 shape: BoxShape.circle,
-                                border: Border.all(color: AppTheme.slate, width: 2),
+                                border: Border.all(
+                                  color: isDark ? AppTheme.slate : Colors.white,
+                                  width: 2,
+                                ),
                               ),
                               child: const Icon(Icons.camera_alt, color: Colors.white, size: 16),
                             ),
@@ -331,8 +363,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   Center(
                     child: Text(
                       user.fullName,
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        color: isDark ? Colors.white : const Color(0xFF0F172A),
                         fontSize: 22,
                         fontWeight: FontWeight.bold,
                       ),
@@ -344,16 +376,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
                         decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [AppTheme.primary.withValues(alpha: 0.3), AppTheme.primaryDark.withValues(alpha: 0.3)],
-                          ),
+                          color: isDark ? AppTheme.primary.withValues(alpha: 0.15) : const Color(0xFFF3E8FF),
                           borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: AppTheme.primary.withValues(alpha: 0.5)),
+                          border: Border.all(
+                            color: isDark ? AppTheme.primary.withValues(alpha: 0.5) : const Color(0xFFD8B4FE),
+                          ),
                         ),
                         child: Text(
                           user.role!,
                           style: TextStyle(
-                            color: AppTheme.primary,
+                            color: isDark ? AppTheme.primaryLight : const Color(0xFF6B21A8),
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
                           ),
@@ -381,7 +413,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                   const SizedBox(height: 24),
 
-                                    // ── Leave Management ──────────────────────────────────────────
+                  // ── Leave Management ──────────────────────────────────────────
                   _SectionHeader(title: 'Leave & Attendance', icon: Icons.calendar_month_outlined),
                   const SizedBox(height: 12),
                   _InfoCard(
@@ -396,9 +428,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             children: [
                               Icon(Icons.edit_calendar_outlined, color: AppTheme.primary, size: 22),
                               const SizedBox(width: 14),
-                              const Text('Apply for Leave', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w500)),
+                              Text(
+                                'Apply for Leave',
+                                style: TextStyle(
+                                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
                               const Spacer(),
-                              Icon(Icons.arrow_forward_ios, color: Colors.white.withOpacity(0.3), size: 14),
+                              Icon(
+                                Icons.arrow_forward_ios,
+                                color: isDark ? Colors.white.withOpacity(0.3) : const Color(0xFF94A3B8),
+                                size: 14,
+                              ),
                             ],
                           ),
                         ),
@@ -472,7 +515,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             Container(
                               padding: const EdgeInsets.all(10),
                               decoration: BoxDecoration(
-                                color: AppTheme.primary.withValues(alpha: 0.1),
+                                color: AppTheme.primary.withValues(alpha: isDark ? 0.15 : 0.1),
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Icon(Icons.face_unlock_outlined, color: AppTheme.primary, size: 22),
@@ -482,10 +525,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text(
+                                  Text(
                                     'Re-registration Unlocked',
                                     style: TextStyle(
-                                      color: Colors.white,
+                                      color: isDark ? Colors.white : const Color(0xFF0F172A),
                                       fontWeight: FontWeight.bold,
                                       fontSize: 14,
                                     ),
@@ -493,7 +536,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   const SizedBox(height: 4),
                                   Text(
                                     'Admin has granted you a temporary window to update your face scan.',
-                                    style: TextStyle(color: Colors.white.withValues(alpha: 0.55), fontSize: 12),
+                                    style: TextStyle(
+                                      color: isDark ? Colors.white.withValues(alpha: 0.55) : const Color(0xFF64748B),
+                                      fontSize: 12,
+                                    ),
                                   ),
                                 ],
                               ),
@@ -544,7 +590,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             Container(
                               padding: const EdgeInsets.all(10),
                               decoration: BoxDecoration(
-                                color: Colors.amber.withValues(alpha: 0.1),
+                                color: Colors.amber.withValues(alpha: isDark ? 0.15 : 0.1),
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: const Icon(Icons.shield_outlined, color: Colors.amber, size: 22),
@@ -554,14 +600,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text(
+                                  Text(
                                     'Face Recognition Security',
-                                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+                                    style: TextStyle(
+                                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 14,
+                                    ),
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
                                     'Your registered face scan for attendance verification cannot be changed here. Contact your admin for face re-registration.',
-                                    style: TextStyle(color: Colors.white.withValues(alpha: 0.55), fontSize: 12),
+                                    style: TextStyle(
+                                      color: isDark ? Colors.white.withValues(alpha: 0.55) : const Color(0xFF64748B),
+                                      fontSize: 12,
+                                    ),
                                   ),
                                 ],
                               ),
@@ -609,7 +662,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 }
 
-// ── Helper widgets ────────────────────────────────────────────────────────────
+// ── Helper widgets (Theme-Adaptive) ──────────────────────────────────────────
 
 class _SectionHeader extends StatelessWidget {
   final String title;
@@ -618,14 +671,15 @@ class _SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Row(
       children: [
         Icon(icon, color: AppTheme.primary, size: 18),
         const SizedBox(width: 8),
         Text(
           title,
-          style: const TextStyle(
-            color: Colors.white,
+          style: TextStyle(
+            color: isDark ? Colors.white : const Color(0xFF0F172A),
             fontSize: 14,
             fontWeight: FontWeight.bold,
             letterSpacing: 0.5,
@@ -642,11 +696,23 @@ class _InfoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       decoration: BoxDecoration(
-        color: AppTheme.slateLight,
+        color: isDark ? AppTheme.slateLight : Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+        border: Border.all(
+          color: isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE2E8F0),
+        ),
+        boxShadow: isDark
+            ? []
+            : [
+                const BoxShadow(
+                  color: Color(0x0A0F172A),
+                  blurRadius: 10,
+                  offset: Offset(0, 2),
+                ),
+              ],
       ),
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -666,6 +732,7 @@ class _InfoRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     Widget content = Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
@@ -676,9 +743,22 @@ class _InfoRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label, style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 11)),
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: isDark ? Colors.white.withValues(alpha: 0.5) : const Color(0xFF64748B),
+                    fontSize: 11,
+                  ),
+                ),
                 const SizedBox(height: 2),
-                Text(value, style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w500)),
+                Text(
+                  value,
+                  style: TextStyle(
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
               ],
             ),
           ),
@@ -700,7 +780,11 @@ class _InfoRow extends StatelessWidget {
 class _Divider extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    return Divider(color: Colors.white.withValues(alpha: 0.07), height: 1);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Divider(
+      color: isDark ? Colors.white.withValues(alpha: 0.07) : const Color(0xFFF1F5F9),
+      height: 1,
+    );
   }
 }
 
@@ -718,21 +802,36 @@ class _PasswordField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return TextField(
       controller: controller,
       obscureText: obscure,
-      style: const TextStyle(color: Colors.white),
+      style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A)),
       decoration: InputDecoration(
         labelText: label,
-        labelStyle: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 13),
+        labelStyle: TextStyle(
+          color: isDark ? Colors.white.withValues(alpha: 0.5) : const Color(0xFF64748B),
+          fontSize: 13,
+        ),
         filled: true,
-        fillColor: Colors.white.withValues(alpha: 0.05),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
+        fillColor: isDark ? Colors.white.withValues(alpha: 0.05) : const Color(0xFFF8FAFC),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: isDark ? BorderSide.none : const BorderSide(color: Color(0xFFE2E8F0)),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: isDark ? BorderSide.none : const BorderSide(color: Color(0xFFE2E8F0)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: AppTheme.primary, width: 1.5),
+        ),
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         suffixIcon: IconButton(
           icon: Icon(
             obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-            color: Colors.white.withValues(alpha: 0.4),
+            color: isDark ? Colors.white.withValues(alpha: 0.4) : const Color(0xFF94A3B8),
             size: 18,
           ),
           onPressed: onToggle,
@@ -749,21 +848,32 @@ class _StatusBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primaryColor = isError ? AppTheme.error : AppTheme.success;
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: (isError ? AppTheme.error : AppTheme.success).withValues(alpha: 0.1),
+        color: primaryColor.withValues(alpha: isDark ? 0.12 : 0.08),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: (isError ? AppTheme.error : AppTheme.success).withValues(alpha: 0.3)),
+        border: Border.all(color: primaryColor.withValues(alpha: isDark ? 0.35 : 0.25)),
       ),
       child: Row(
         children: [
-          Icon(isError ? Icons.error_outline : Icons.check_circle_outline,
-              color: isError ? AppTheme.error : AppTheme.success, size: 18),
+          Icon(
+            isError ? Icons.error_outline : Icons.check_circle_outline,
+            color: primaryColor,
+            size: 18,
+          ),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(message,
-                style: TextStyle(color: isError ? AppTheme.error : AppTheme.success, fontSize: 13)),
+            child: Text(
+              message,
+              style: TextStyle(
+                color: isDark ? primaryColor : (isError ? const Color(0xFF991B1B) : const Color(0xFF166534)),
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
           ),
         ],
       ),
@@ -779,22 +889,36 @@ class _PickerOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return GestureDetector(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.05),
+          color: isDark ? Colors.white.withValues(alpha: 0.05) : const Color(0xFFF8FAFC),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+          border: Border.all(
+            color: isDark ? Colors.white.withValues(alpha: 0.1) : const Color(0xFFE2E8F0),
+          ),
         ),
         child: Row(
           children: [
             Icon(icon, color: AppTheme.primary, size: 22),
             const SizedBox(width: 14),
-            Text(label, style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w500)),
+            Text(
+              label,
+              style: TextStyle(
+                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                fontSize: 15,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
             const Spacer(),
-            Icon(Icons.arrow_forward_ios, color: Colors.white.withValues(alpha: 0.3), size: 14),
+            Icon(
+              Icons.arrow_forward_ios,
+              color: isDark ? Colors.white.withValues(alpha: 0.3) : const Color(0xFF94A3B8),
+              size: 14,
+            ),
           ],
         ),
       ),

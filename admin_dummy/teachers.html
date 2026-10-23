@@ -5,8 +5,16 @@
   <meta charset="UTF-8" />
   <link rel="icon" type="image/png" href="favicon.png" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GeoFace Admin — Teachers</title>
-  <link rel="stylesheet" href="css/styles.css?v=9" />
+  <script>
+    (function() {
+      const saved = localStorage.getItem('geoface_admin_theme');
+      const prefersLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+      document.documentElement.setAttribute('data-theme', saved || (prefersLight ? 'light' : 'dark'));
+    })();
+  </script>
+
+  <title>GeoFace Admin — Faculty</title>
+  <link rel="stylesheet" href="css/styles.css?v=2026_6" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
@@ -186,7 +194,7 @@
         </a>
         <a href="teachers.html" class="nav-item active" id="nav-teachers">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z"/></svg>
-          Teachers
+          Faculty
         </a>
         <a href="logs.html" class="nav-item" id="nav-logs">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25zM6.75 12h.008v.008H6.75V12zm0 3h.008v.008H6.75V15zm0 3h.008v.008H6.75V18z"/></svg>
@@ -195,6 +203,10 @@
         <a href="audit.html" class="nav-item" id="nav-audit">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"/></svg>
           Reports
+        </a>
+        <a href="leaves.html" class="nav-item" id="nav-leaves">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5m-9-6h.008v.008H12v-.008zM12 15h.008v.008H12V15zm0 2.25h.008v.008H12v-.008zM9.75 15h.008v.008H9.75V15zm0 2.25h.008v.008H9.75v-.008zM7.5 15h.008v.008H7.5V15zm0 2.25h.008v.008H7.5v-.008zm6.75-4.5h.008v.008h-.008v-.008zm0 2.25h.008v.008h-.008V15zm0 2.25h.008v.008h-.008v-.008zm2.25-4.5h.008v.008H16.5v-.008zm0 2.25h.008v.008H16.5V15z"/></svg>
+          Leaves
         </a>
         <a href="map.html" class="nav-item" id="nav-map">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 6.75V15m6-6v8.25m.503-3.46c.453-.172.806-.5 1.026-.915a2.25 2.25 0 00-.834-2.923c-.426-.258-.87-.492-1.32-.7l-.156-.07a2.25 2.25 0 01-1.055-1.94V4.5c0-.621-.504-1.125-1.125-1.125h-3c-.621 0-1.125.504-1.125 1.125v1.233c0 .822-.443 1.577-1.157 1.986l-.117.067a2.25 2.25 0 01-1.2 2.01c-.266.136-.534.275-.802.417a2.25 2.25 0 00-.81 3.01c.25.438.613.79 1.06 1.02a2.25 2.25 0 011.023 1.94V19.5c0 .621.504 1.125 1.125 1.125h3c.621 0 1.125-.504 1.125-1.125v-1.233c0-.822.443-1.577 1.157-1.986l.117-.067a2.25 2.25 0 011.2-2.01z"/></svg>
@@ -208,7 +220,17 @@
     </div>
     
     <div class="navbar-right">
-      <div class="nav-bell" onclick="window.location.href='alerts.html'">
+            <!-- Theme Toggle Pill -->
+      <button class="nav-theme-toggle" id="nav-theme-toggle" aria-label="Toggle Theme" title="Switch Theme (Light / Dark)" onclick="toggleAdminTheme()">
+        <svg class="theme-icon sun-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <circle cx="12" cy="12" r="4.5"/>
+          <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41m14.14-14.14l-1.41 1.41"/>
+        </svg>
+        <svg class="theme-icon moon-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+      </button>
+<div class="nav-bell" onclick="window.location.href='alerts.html'">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
           <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" />
         </svg>
@@ -246,7 +268,7 @@
     <header class="page-header" style="margin-bottom: 28px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
       <div>
         <h1 class="page-title" style="font-size: 24px; font-weight: 700; background: linear-gradient(135deg, #c084fc 0%, #6366f1 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin: 0;">Faculty Register</h1>
-        <p style="font-size: 13px; color: var(--text-muted); margin-top: 4px; margin-bottom: 0;">Manage active teacher profiles, registered faces, device locks, and status metrics.</p>
+        <p style="font-size: 13px; color: var(--text-muted); margin-top: 4px; margin-bottom: 0;">Manage active faculty profiles, registered faces, device locks, and status metrics.</p>
       </div>
       <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
         <!-- TOTP Display -->
@@ -259,7 +281,8 @@
              <code id="totp-code" onclick="copyAdminTOTP()" style="font-size:18px; font-weight:700; color:var(--text); letter-spacing:2px; cursor:pointer; transition:color 0.2s; font-variant-numeric:tabular-nums; font-family:monospace;" title="Click to copy" onmouseover="this.style.color='var(--primary)'" onmouseout="this.style.color='var(--text)'">------</code>
            </div>
         </div>
-        <button class="btn-primary" onclick="showRegisterModal()" style="margin: 0;">+ Register Teacher</button>
+        <button class="btn-secondary" onclick="showImportModal()" style="margin: 0; margin-right: 12px;">Bulk Import (CSV)</button>
+        <button class="btn-primary" onclick="showRegisterModal()" style="margin: 0;">+ Register Faculty</button>
       </div>
     </header>
 
@@ -270,7 +293,7 @@
           <circle cx="11" cy="11" r="8"></circle>
           <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
         </svg>
-        <input type="text" id="filter-teacher-search" class="filter-input" placeholder="Search Name / Reg ID..." oninput="displayTeachers()" autocomplete="off" readonly onfocus="this.removeAttribute('readonly');" onblur="this.setAttribute('readonly', 'readonly');" />
+        <input type="text" id="filter-teacher-search" class="filter-input" placeholder="Search Name / Reg ID..." oninput="displayFaculty()" autocomplete="off" readonly onfocus="this.removeAttribute('readonly');" onblur="this.setAttribute('readonly', 'readonly');" />
       </div>
       <div class="uiverse-select filter-select-custom" id="filter-teacher-dept" style="width:220px">
         <div class="uiverse-selected">
@@ -278,21 +301,21 @@
           <svg xmlns="http://www.w3.org/2000/svg" height="1em" viewBox="0 0 512 512" class="uiverse-arrow"><path d="M233.4 406.6c12.5 12.5 32.8 12.5 45.3 0l192-192c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L256 338.7 86.6 169.4c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3l192 192z"></path></svg>
         </div>
         <div class="uiverse-options">
-          <div title="All Departments"><input id="ftd-all" value="" name="filter-teacher-dept" type="radio" checked onchange="displayTeachers()"><label class="uiverse-option" for="ftd-all" data-txt="All Departments">All Departments</label></div>
-          <div title="CSE"><input id="ftd-cse" value="CSE" name="filter-teacher-dept" type="radio" onchange="displayTeachers()"><label class="uiverse-option" for="ftd-cse" data-txt="CSE">CSE</label></div>
-          <div title="Engineering"><input id="ftd-eng" value="Engineering" name="filter-teacher-dept" type="radio" onchange="displayTeachers()"><label class="uiverse-option" for="ftd-eng" data-txt="Engineering">Engineering</label></div>
-          <div title="Business / Management"><input id="ftd-biz" value="Business" name="filter-teacher-dept" type="radio" onchange="displayTeachers()"><label class="uiverse-option" for="ftd-biz" data-txt="Business / Management">Business / Management</label></div>
-          <div title="Agriculture"><input id="ftd-agr" value="Agriculture" name="filter-teacher-dept" type="radio" onchange="displayTeachers()"><label class="uiverse-option" for="ftd-agr" data-txt="Agriculture">Agriculture</label></div>
-          <div title="Pharmacy"><input id="ftd-phm" value="Pharmacy" name="filter-teacher-dept" type="radio" onchange="displayTeachers()"><label class="uiverse-option" for="ftd-phm" data-txt="Pharmacy">Pharmacy</label></div>
-          <div title="Law"><input id="ftd-law" value="Law" name="filter-teacher-dept" type="radio" onchange="displayTeachers()"><label class="uiverse-option" for="ftd-law" data-txt="Law">Law</label></div>
-          <div title="Architecture & Design"><input id="ftd-arc" value="Architecture" name="filter-teacher-dept" type="radio" onchange="displayTeachers()"><label class="uiverse-option" for="ftd-arc" data-txt="Architecture & Design">Architecture & Design</label></div>
-          <div title="Hotel Management"><input id="ftd-hot" value="Hotel" name="filter-teacher-dept" type="radio" onchange="displayTeachers()"><label class="uiverse-option" for="ftd-hot" data-txt="Hotel Management">Hotel Management</label></div>
-          <div title="Humanities"><input id="ftd-hum" value="Humanities" name="filter-teacher-dept" type="radio" onchange="displayTeachers()"><label class="uiverse-option" for="ftd-hum" data-txt="Humanities">Humanities</label></div>
-          <div title="Sciences"><input id="ftd-sci" value="Sciences" name="filter-teacher-dept" type="radio" onchange="displayTeachers()"><label class="uiverse-option" for="ftd-sci" data-txt="Sciences">Sciences</label></div>
-          <div title="Media / Animation"><input id="ftd-med" value="Media" name="filter-teacher-dept" type="radio" onchange="displayTeachers()"><label class="uiverse-option" for="ftd-med" data-txt="Media / Animation">Media / Animation</label></div>
-          <div title="Education"><input id="ftd-edu" value="Education" name="filter-teacher-dept" type="radio" onchange="displayTeachers()"><label class="uiverse-option" for="ftd-edu" data-txt="Education">Education</label></div>
-          <div title="Allied Medical"><input id="ftd-meds" value="Allied" name="filter-teacher-dept" type="radio" onchange="displayTeachers()"><label class="uiverse-option" for="ftd-meds" data-txt="Allied Medical">Allied Medical</label></div>
-          <div title="Computer Applications / IT"><input id="ftd-it" value="Applications" name="filter-teacher-dept" type="radio" onchange="displayTeachers()"><label class="uiverse-option" for="ftd-it" data-txt="Computer Applications / IT">Computer Applications / IT</label></div>
+          <div title="All Departments"><input id="ftd-all" value="" name="filter-teacher-dept" type="radio" checked onchange="displayFaculty()"><label class="uiverse-option" for="ftd-all" data-txt="All Departments">All Departments</label></div>
+          <div title="CSE"><input id="ftd-cse" value="CSE" name="filter-teacher-dept" type="radio" onchange="displayFaculty()"><label class="uiverse-option" for="ftd-cse" data-txt="CSE">CSE</label></div>
+          <div title="Engineering"><input id="ftd-eng" value="Engineering" name="filter-teacher-dept" type="radio" onchange="displayFaculty()"><label class="uiverse-option" for="ftd-eng" data-txt="Engineering">Engineering</label></div>
+          <div title="Business / Management"><input id="ftd-biz" value="Business" name="filter-teacher-dept" type="radio" onchange="displayFaculty()"><label class="uiverse-option" for="ftd-biz" data-txt="Business / Management">Business / Management</label></div>
+          <div title="Agriculture"><input id="ftd-agr" value="Agriculture" name="filter-teacher-dept" type="radio" onchange="displayFaculty()"><label class="uiverse-option" for="ftd-agr" data-txt="Agriculture">Agriculture</label></div>
+          <div title="Pharmacy"><input id="ftd-phm" value="Pharmacy" name="filter-teacher-dept" type="radio" onchange="displayFaculty()"><label class="uiverse-option" for="ftd-phm" data-txt="Pharmacy">Pharmacy</label></div>
+          <div title="Law"><input id="ftd-law" value="Law" name="filter-teacher-dept" type="radio" onchange="displayFaculty()"><label class="uiverse-option" for="ftd-law" data-txt="Law">Law</label></div>
+          <div title="Architecture & Design"><input id="ftd-arc" value="Architecture" name="filter-teacher-dept" type="radio" onchange="displayFaculty()"><label class="uiverse-option" for="ftd-arc" data-txt="Architecture & Design">Architecture & Design</label></div>
+          <div title="Hotel Management"><input id="ftd-hot" value="Hotel" name="filter-teacher-dept" type="radio" onchange="displayFaculty()"><label class="uiverse-option" for="ftd-hot" data-txt="Hotel Management">Hotel Management</label></div>
+          <div title="Humanities"><input id="ftd-hum" value="Humanities" name="filter-teacher-dept" type="radio" onchange="displayFaculty()"><label class="uiverse-option" for="ftd-hum" data-txt="Humanities">Humanities</label></div>
+          <div title="Sciences"><input id="ftd-sci" value="Sciences" name="filter-teacher-dept" type="radio" onchange="displayFaculty()"><label class="uiverse-option" for="ftd-sci" data-txt="Sciences">Sciences</label></div>
+          <div title="Media / Animation"><input id="ftd-med" value="Media" name="filter-teacher-dept" type="radio" onchange="displayFaculty()"><label class="uiverse-option" for="ftd-med" data-txt="Media / Animation">Media / Animation</label></div>
+          <div title="Education"><input id="ftd-edu" value="Education" name="filter-teacher-dept" type="radio" onchange="displayFaculty()"><label class="uiverse-option" for="ftd-edu" data-txt="Education">Education</label></div>
+          <div title="Allied Medical"><input id="ftd-meds" value="Allied" name="filter-teacher-dept" type="radio" onchange="displayFaculty()"><label class="uiverse-option" for="ftd-meds" data-txt="Allied Medical">Allied Medical</label></div>
+          <div title="Computer Applications / IT"><input id="ftd-it" value="Applications" name="filter-teacher-dept" type="radio" onchange="displayFaculty()"><label class="uiverse-option" for="ftd-it" data-txt="Computer Applications / IT">Computer Applications / IT</label></div>
         </div>
       </div>
       <div class="uiverse-select filter-select-custom" id="filter-teacher-face" style="width:170px">
@@ -301,9 +324,9 @@
           <svg xmlns="http://www.w3.org/2000/svg" height="1em" viewBox="0 0 512 512" class="uiverse-arrow"><path d="M233.4 406.6c12.5 12.5 32.8 12.5 45.3 0l192-192c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L256 338.7 86.6 169.4c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3l192 192z"></path></svg>
         </div>
         <div class="uiverse-options">
-          <div title="Face: All"><input id="ftf-all" value="" name="filter-teacher-face" type="radio" checked onchange="displayTeachers()"><label class="uiverse-option" for="ftf-all" data-txt="Face: All">Face: All</label></div>
-          <div title="Face Encoded"><input id="ftf-yes" value="yes" name="filter-teacher-face" type="radio" onchange="displayTeachers()"><label class="uiverse-option" for="ftf-yes" data-txt="Face Encoded">Face Encoded</label></div>
-          <div title="No Face Data"><input id="ftf-no" value="no" name="filter-teacher-face" type="radio" onchange="displayTeachers()"><label class="uiverse-option" for="ftf-no" data-txt="No Face Data">No Face Data</label></div>
+          <div title="Face: All"><input id="ftf-all" value="" name="filter-teacher-face" type="radio" checked onchange="displayFaculty()"><label class="uiverse-option" for="ftf-all" data-txt="Face: All">Face: All</label></div>
+          <div title="Face Encoded"><input id="ftf-yes" value="yes" name="filter-teacher-face" type="radio" onchange="displayFaculty()"><label class="uiverse-option" for="ftf-yes" data-txt="Face Encoded">Face Encoded</label></div>
+          <div title="No Face Data"><input id="ftf-no" value="no" name="filter-teacher-face" type="radio" onchange="displayFaculty()"><label class="uiverse-option" for="ftf-no" data-txt="No Face Data">No Face Data</label></div>
         </div>
       </div>
       <div class="uiverse-select filter-select-custom" id="filter-teacher-status" style="width:160px">
@@ -312,12 +335,12 @@
           <svg xmlns="http://www.w3.org/2000/svg" height="1em" viewBox="0 0 512 512" class="uiverse-arrow"><path d="M233.4 406.6c12.5 12.5 32.8 12.5 45.3 0l192-192c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L256 338.7 86.6 169.4c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3l192 192z"></path></svg>
         </div>
         <div class="uiverse-options">
-          <div title="Status: All"><input id="fts-all" value="" name="filter-teacher-status" type="radio" checked onchange="displayTeachers()"><label class="uiverse-option" for="fts-all" data-txt="Status: All">Status: All</label></div>
-          <div title="Active"><input id="fts-act" value="active" name="filter-teacher-status" type="radio" onchange="displayTeachers()"><label class="uiverse-option" for="fts-act" data-txt="Active">Active</label></div>
-          <div title="Inactive"><input id="fts-ina" value="inactive" name="filter-teacher-status" type="radio" onchange="displayTeachers()"><label class="uiverse-option" for="fts-ina" data-txt="Inactive">Inactive</label></div>
+          <div title="Status: All"><input id="fts-all" value="" name="filter-teacher-status" type="radio" checked onchange="displayFaculty()"><label class="uiverse-option" for="fts-all" data-txt="Status: All">Status: All</label></div>
+          <div title="Active"><input id="fts-act" value="active" name="filter-teacher-status" type="radio" onchange="displayFaculty()"><label class="uiverse-option" for="fts-act" data-txt="Active">Active</label></div>
+          <div title="Inactive"><input id="fts-ina" value="inactive" name="filter-teacher-status" type="radio" onchange="displayFaculty()"><label class="uiverse-option" for="fts-ina" data-txt="Inactive">Inactive</label></div>
         </div>
       </div>
-      <button class="btn-secondary" onclick="resetTeachersFilters()">Reset Filters</button>
+      <button class="btn-secondary" onclick="resetFacultyFilters()">Reset Filters</button>
     </div>
 
     <div class="table-wrapper">
@@ -340,56 +363,72 @@
           </tr>
         </tbody>
       </table>
+      
+      <!-- Pagination UI -->
+      <div id="pagination-controls" style="display:flex; justify-content:center; align-items:center; gap:16px; margin-top:20px; color:var(--text); padding-bottom: 20px;">
+        <button id="btn-prev-page" class="btn btn-secondary" onclick="changePage(-1)" disabled>Previous</button>
+        <span id="page-info" style="font-size: 14px; font-weight: 500;">Page 1 of 1</span>
+        <button id="btn-next-page" class="btn btn-secondary" onclick="changePage(1)" disabled>Next</button>
+      </div>
+      
     </div>
   </main>
 
-  <!-- Register Teacher Modal -->
+  <!-- Register Faculty Modal -->
   <div class="modal-overlay" id="register-modal" style="display:none;">
     <div class="modal-card" style="max-width:680px;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
-        <h2 class="modal-title" style="margin:0">Register New Teacher</h2>
+        <h2 class="modal-title" style="margin:0">Register New Faculty</h2>
         <button class="btn-icon" onclick="hideRegisterModal()">✕</button>
       </div>
       <div id="register-error" class="error-banner" style="display:none;"></div>
       <div id="register-success" class="success-banner" style="display:none;"></div>
 
-      <!-- Temporary Registration Toggle -->
-      <div
-        style="background:var(--surface-2); border:1px solid var(--border); border-radius:10px; padding:10px 16px; margin-bottom:12px; display:flex; align-items:center; justify-content:space-between;">
-        <div>
-          <div style="font-weight:600; font-size:14px;">Temporary Registration</div>
-          <div style="font-size:12px; color:var(--text-muted); margin-top:2px;">Teacher completes face scan via app</div>
-        </div>
-        <label class="uiverse-switch" style="flex-shrink:0; margin-left:16px;">
-          <input type="checkbox" id="reg-is-temp" onchange="toggleTempMode()" />
-          <span class="uiverse-slider"></span>
-        </label>
-      </div>
 
-      <!-- Webcam face capture (Moved to Top) -->
-      <div class="form-group" id="reg-face-section" style="text-align:center;">
-        <div class="webcam-box" style="display:inline-flex; flex-direction:column; align-items:center;">
-          <video id="reg-webcam" autoplay muted playsinline
-            style="display:none; width:120px; height:120px; object-fit:cover; border-radius:50%; border:3px solid var(--primary-color); box-shadow: 0 4px 12px rgba(0,0,0,0.15); margin-bottom: 8px;"></video>
+      <!-- Webcam face capture & Biometric Enrollment Station -->
+      <div class="form-group" id="reg-face-section" style="text-align:center; margin-bottom: 20px;">
+        <div class="webcam-box" style="display:inline-flex; flex-direction:column; align-items:center; width:100%;">
+          <div style="position:relative; width:170px; height:170px; margin:0 auto 10px;">
+            <video id="reg-webcam" autoplay muted playsinline
+              style="display:none; width:170px; height:170px; object-fit:cover; border-radius:50%; border:3px solid var(--primary); box-shadow: 0 4px 20px rgba(124, 58, 237, 0.25);"></video>
+            
+            <img id="reg-face-preview" src="" alt="Enrolled Face"
+              style="display:none; width:170px; height:170px; object-fit:cover; border-radius:50%; border:3px solid #10b981; box-shadow: 0 4px 20px rgba(16, 185, 129, 0.25);" />
+
+            <div id="webcam-placeholder" class="webcam-placeholder" onclick="startWebcam()"
+              style="width:170px; height:170px; border-radius:50%; cursor:pointer; background: var(--surface-2); display:flex; flex-direction:column; align-items:center; justify-content:center; border: 2px dashed var(--border); transition: all 0.2s;">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+                style="width:34px;height:34px;color:var(--text-muted); margin-bottom:6px;">
+                <path stroke-linecap="round" stroke-linejoin="round"
+                  d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z" />
+                <path stroke-linecap="round" stroke-linejoin="round"
+                  d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0zM18.75 10.5h.008v.008h-.008V10.5z" />
+              </svg>
+              <span style="font-size:12px; color:var(--text-muted); font-weight:500;">Open Webcam</span>
+            </div>
+
+            <div id="webcam-hud-guide" style="display:none; position:absolute; inset:10px; border:1.5px dashed rgba(255,255,255,0.35); border-radius:50%; pointer-events:none;"></div>
+          </div>
+
           <canvas id="reg-canvas" style="display:none;"></canvas>
-          <div id="webcam-placeholder" class="webcam-placeholder" onclick="startWebcam()"
-            style="width:120px; height:120px; border-radius:50%; margin-bottom: 8px; cursor:pointer; background: var(--surface-2); display:flex; flex-direction:column; align-items:center; justify-content:center; border: 2px dashed var(--border);">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
-              style="width:28px;height:28px;color:var(--text-muted)">
-              <path stroke-linecap="round" stroke-linejoin="round"
-                d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z" />
-              <path stroke-linecap="round" stroke-linejoin="round"
-                d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0zM18.75 10.5h.008v.008h-.008V10.5z" />
-            </svg>
+
+          <div id="webcam-quality-pill" style="display:none; align-items:center; gap:6px; padding:4px 12px; border-radius:20px; font-size:11.5px; font-weight:600; margin-bottom:8px; border:1px solid rgba(255,255,255,0.1); background:rgba(255,255,255,0.05); color:var(--text-muted);">
+            <span id="pill-indicator" style="display:inline-block; width:6px; height:6px; border-radius:50%; background:#f59e0b;"></span>
+            <span id="pill-text">Evaluating lighting…</span>
           </div>
-          <div id="encoding-badge" class="badge badge--success" style="display:none;margin-top:8px;">✓ Face Captured
+
+          <div id="reg-face-error" class="error-banner" style="display:none; margin-bottom:10px; width:100%; max-width:380px; text-align:left; font-size:12px;"></div>
+
+          <div id="encoding-badge" class="badge badge--success" style="display:none; margin-bottom:8px; padding:4px 12px; font-size:12px;">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="display:inline-block; vertical-align:middle; margin-right:4px;"><polyline points="20 6 9 17 4 12"></polyline></svg>
+            Biometric Quality: Optimal Reference
           </div>
-          <div style="display:flex;gap:8px;margin-top:10px;">
+
+          <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
             <button class="btn-secondary btn-sm" id="btn-start-cam" onclick="startWebcam()">Open Camera</button>
-            <button class="btn-primary btn-sm" id="btn-capture" onclick="captureFace()" style="display:none;">Capture
-              Face</button>
-            <button class="btn-secondary btn-sm" id="btn-stop-cam" onclick="stopWebcam()"
-              style="display:none;">Stop</button>
+            <button class="btn-primary btn-sm" id="btn-capture" onclick="captureFace()" style="display:none;">Capture Photo</button>
+            <button class="btn-secondary btn-sm" id="btn-retake-cam" onclick="retakeWebcam()" style="display:none;">Retake</button>
+            <button class="btn-secondary btn-sm" id="btn-stop-cam" onclick="stopWebcam()" style="display:none;">Stop</button>
           </div>
         </div>
       </div>
@@ -507,9 +546,8 @@
         <label>Email</label>
         <input type="email" id="reg-email" placeholder="teacher@college.edu" />
       </div>
-      <div class="form-group">
-        <label>Password (min 8 chars)</label>
-        <input type="password" id="reg-password" placeholder="••••••••" />
+      <div class="form-group" style="display:none;">
+        <!-- Auto-generated password on backend -->
       </div>
       </div>
 
@@ -520,73 +558,42 @@
     </div>
   </div>
 
-  <!-- Credential Share Modal (appears after temp registration) -->
-  <div class="modal-overlay" id="share-modal" style="display:none;">
-    <div class="modal-card" style="max-width:400px; text-align:center;">
-      <!-- Success icon -->
-      <div
-        style="width:48px;height:48px;border-radius:50%;background:rgba(139,92,246,0.15);display:flex;align-items:center;justify-content:center;margin:0 auto 12px;">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2"
-          stroke-linecap="round" stroke-linejoin="round">
-          <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
-          <polyline points="22 4 12 14.01 9 11.01" />
-        </svg>
+  <!-- Bulk Import Modal -->
+  <div class="modal-overlay" id="import-modal" style="display:none;">
+    <div class="modal-card" style="max-width:500px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+        <h2 class="modal-title" style="margin:0">Bulk Import Faculty</h2>
+        <button class="btn-icon" onclick="hideImportModal()">✕</button>
       </div>
-      <h2 style="font-size:17px;font-weight:700;margin-bottom:3px;">Teacher Registered!</h2>
-      <p style="font-size:12px;color:var(--text-muted);margin-bottom:16px;">Share these credentials so they can set up the GeoFace app.</p>
-
-      <!-- Compact credential card -->
-      <div id="cred-card"
-        style="background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:14px 16px;text-align:left;margin-bottom:16px;">
+      <p style="color:var(--text-muted); font-size:14px; margin-bottom:16px;">
+        Upload a CSV file with columns: <strong>reg_no</strong> (required), <em>full_name, email, department, role, phone_no</em>.
+      </p>
+      
+      <div id="csv-drop-zone" style="border: 2px dashed var(--primary); border-radius: 12px; padding: 32px 20px; text-align: center; cursor: pointer; background: rgba(124, 58, 237, 0.04); transition: all 0.2s;" onclick="document.getElementById('import-csv-file').click()" ondragover="event.preventDefault(); this.style.background='rgba(124, 58, 237, 0.1)';" ondragleave="this.style.background='rgba(124, 58, 237, 0.04)';" ondrop="event.preventDefault(); this.style.background='rgba(124, 58, 237, 0.04)'; const fileInput = document.getElementById('import-csv-file'); if(event.dataTransfer.files.length) { fileInput.files = event.dataTransfer.files; const ev = new Event('change'); fileInput.dispatchEvent(ev); }">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom: 12px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+        <div style="color: var(--text); font-weight: 600; font-size: 15px; margin-bottom: 4px;">Click to upload or drag and drop</div>
+        <div style="color: var(--text-muted); font-size: 12px;">CSV files only</div>
+        <input type="file" id="import-csv-file" accept=".csv" style="display:none;" onchange="const f = this.files[0]; const nameEl = document.getElementById('csv-file-name'); if(f) { nameEl.innerText = f.name; nameEl.style.display = 'block'; } else { nameEl.style.display = 'none'; }" />
+        <div id="csv-file-name" style="margin-top: 12px; font-weight: 600; color: #10b981; display: none; font-size: 13px; background: rgba(16,185,129,0.1); padding: 4px 10px; border-radius: 8px; display: inline-block;"></div>
       </div>
-
-      <!-- Share buttons -->
-      <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;">
-        <!-- WhatsApp -->
-        <button onclick="shareViaWhatsApp()"
-          style="display:flex;align-items:center;justify-content:center;gap:8px;padding:10px;border-radius:8px;border:none;cursor:pointer;font-size:13px;font-weight:600;background:#25D366;color:#fff;transition:opacity .2s;"
-          onmouseover="this.style.opacity=.85" onmouseout="this.style.opacity=1">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-            <path
-              d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413z" />
-          </svg>
-          Share via WhatsApp
-        </button>
-        <div style="display:flex;gap:8px;">
-          <!-- Copy -->
-          <button id="btn-copy-cred" onclick="copyCredentials()"
-            style="flex:1;display:flex;align-items:center;justify-content:center;gap:6px;padding:10px;border-radius:8px;border:1px solid var(--border);cursor:pointer;font-size:13px;font-weight:600;background:var(--surface-2);color:var(--text);transition:background .2s;"
-            onmouseover="this.style.background='var(--surface-3)'" onmouseout="this.style.background='var(--surface-2)'">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-              stroke-linecap="round" stroke-linejoin="round">
-              <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-            </svg>
-            Copy
-          </button>
-          <!-- Email -->
-          <button onclick="shareViaEmail()"
-            style="flex:1;display:flex;align-items:center;justify-content:center;gap:6px;padding:10px;border-radius:8px;border:1px solid var(--border);cursor:pointer;font-size:13px;font-weight:600;background:var(--surface-2);color:var(--text);transition:background .2s;"
-            onmouseover="this.style.background='var(--surface-3)'" onmouseout="this.style.background='var(--surface-2)'">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-              stroke-linecap="round" stroke-linejoin="round">
-              <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
-              <polyline points="22,6 12,13 2,6" />
-            </svg>
-            Email
-          </button>
-        </div>
+      
+      <div style="text-align: right; margin-top: 8px;">
+        <a href="data:text/csv;charset=utf-8,reg_no%2Cfull_name%2Cemail%2Cdepartment%2Crole%2Cphone_no%0A" download="template.csv" style="color: var(--primary); font-size: 13px; text-decoration: none; font-weight: 500;">↓ Download CSV Template</a>
       </div>
 
-      <button class="btn-secondary btn-full" onclick="closeShareModal()">Done</button>
+      <div style="display:flex;gap:12px;margin-top:20px;">
+        <button class="btn-secondary btn-full" onclick="hideImportModal()">Cancel</button>
+        <button class="btn-primary btn-full" id="btn-import-submit" onclick="submitImport()">Upload</button>
+      </div>
     </div>
   </div>
+
 
 
   <div class="modal-overlay" id="edit-modal" style="display:none;">
     <div class="modal-card" style="max-width:680px;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
-        <h2 class="modal-title" style="margin:0">Edit Teacher Details</h2>
+        <h2 class="modal-title" style="margin:0">Edit Faculty Details</h2>
         <button class="btn-icon" onclick="hideEditModal()">✕</button>
       </div>
       <div id="edit-error" class="error-banner" style="display:none;"></div>
@@ -709,6 +716,31 @@
       </div>
       </div>
 
+      <!-- Face Re-registration Permission Panel -->
+      <div id="face-reregister-panel" style="margin-top:16px; padding:14px 16px; border-radius:12px; background:rgba(124,58,237,0.06); border:1px solid rgba(124,58,237,0.2);">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+          <div style="display:flex; align-items:center; gap:10px;">
+            <div style="width:36px;height:36px;border-radius:10px;background:rgba(124,58,237,0.12);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
+            </div>
+            <div>
+              <div style="font-size:13px;font-weight:600;color:var(--text);">Face Re-registration</div>
+              <div id="face-reregister-status-text" style="font-size:12px;color:var(--text-muted);margin-top:2px;">Grant teacher permission to re-scan their face in the app</div>
+            </div>
+          </div>
+          <button id="btn-allow-face-reregister" onclick="allowFaceReregister()"
+            style="display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:8px;font-size:12px;font-weight:600;
+                   background:var(--primary);color:#fff;border:none;cursor:pointer;transition:opacity 0.2s;white-space:nowrap;">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            Allow Re-scan
+          </button>
+        </div>
+        <div id="face-reregister-active-badge" style="display:none;margin-top:10px;padding:8px 12px;border-radius:8px;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.25);display:none;align-items:center;gap:8px;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+          <span id="face-reregister-countdown" style="font-size:12px;font-weight:600;color:#10b981;">Active — expires in 4h 00m</span>
+        </div>
+      </div>
+
       <div style="display:flex;gap:12px;margin-top:16px;">
         <button class="btn-secondary btn-full" onclick="hideEditModal()">Cancel</button>
         <button class="btn-primary btn-full" id="btn-edit-submit" onclick="submitEdit()">Save Changes</button>
@@ -716,7 +748,7 @@
     </div>
   </div>
 
-  <div class="modal-overlay" id="login-modal">
+  <div class="modal-overlay" id="login-modal" style="display: none;">
     <div class="new-login-container">
       <div class="new-login-form">
         <div class="new-login-form_details">Login</div>
@@ -729,6 +761,67 @@
   </div>
 
 
+
+  
+  <!-- Faculty Details Modal -->
+  <div class="modal-overlay" id="faculty-details-modal" style="display: none; padding: 20px;">
+    <div class="modal-card" id="faculty-card-capture" style="max-width: 440px; width: 100%; padding: 32px; position: relative; border-radius: 24px; display: flex; flex-direction: column; gap: 24px; box-shadow: 0 20px 40px rgba(0,0,0,0.4);">
+      <button class="btn-icon" onclick="document.getElementById('faculty-details-modal').style.display='none'" style="position: absolute; top: 16px; right: 16px; z-index: 10; background: var(--surface-2); border-radius: 50%; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;">✕</button>
+      
+      <!-- Header / Profile -->
+      <div style="text-align: center; position: relative;">
+        <div style="width: 100px; height: 100px; margin: 0 auto 16px auto; border-radius: 50%; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);">
+          <img id="fd-photo" src="images/default-avatar.svg" alt="Faculty" style="width: 100%; height: 100%; border-radius: 50%; object-fit: cover; background: var(--surface);">
+        </div>
+        <h2 id="fd-name" style="font-size: 24px; font-weight: 700; color: var(--text); margin: 0 0 6px 0; letter-spacing: -0.5px;">Name</h2>
+        <div id="fd-reg" style="font-size: 14px; color: var(--primary); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-weight: 600; letter-spacing: 1px; background: rgba(168, 85, 247, 0.1); padding: 4px 16px; border-radius: 20px; display: inline-block;">REG123</div>
+      </div>
+      
+      <!-- Quick Status Badges -->
+      <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
+        <span id="fd-today-status" class="badge" style="padding: 6px 12px; font-size: 13px; font-weight: 600; border-radius: 20px; border: 1px solid transparent;">Status</span>
+        <span id="fd-status" class="badge" style="padding: 6px 12px; font-size: 13px; font-weight: 600; border-radius: 20px;">Active</span>
+        <span id="fd-face" class="badge" style="padding: 6px 12px; font-size: 13px; font-weight: 600; border-radius: 20px;">Face Encoded</span>
+      </div>
+      
+      <!-- Details Section -->
+      <div style="background: var(--surface-2); padding: 24px; border-radius: 16px; display: flex; flex-direction: column; gap: 20px; border: 1px solid var(--border);">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+          <div>
+            <div style="color: var(--text-muted); font-size: 12px; margin-bottom: 6px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.5px;">Role</div>
+            <div id="fd-role" style="font-size: 15px; font-weight: 600; color: var(--text);">Faculty</div>
+          </div>
+          <div>
+            <div style="color: var(--text-muted); font-size: 12px; margin-bottom: 6px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.5px;">Phone</div>
+            <div id="fd-phone" style="font-size: 15px; font-weight: 600; color: var(--text);">—</div>
+          </div>
+        </div>
+        <div>
+          <div style="color: var(--text-muted); font-size: 12px; margin-bottom: 6px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.5px;">Department</div>
+          <div id="fd-dept" style="font-size: 15px; font-weight: 600; color: var(--text); line-height: 1.4;">CSE</div>
+        </div>
+        <div>
+          <div style="color: var(--text-muted); font-size: 12px; margin-bottom: 6px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.5px;">Email</div>
+          <div id="fd-email" style="font-size: 15px; font-weight: 600; color: var(--text); word-break: break-all;">email@example.com</div>
+        </div>
+      </div>
+      
+      <!-- Attendance Stats -->
+      <div style="display: flex; gap: 16px;">
+        <div style="flex: 1; background: linear-gradient(145deg, rgba(16,185,129,0.1) 0%, rgba(16,185,129,0.05) 100%); border: 1px solid rgba(16,185,129,0.2); padding: 24px 16px; border-radius: 16px; text-align: center; box-shadow: inset 0 2px 10px rgba(16,185,129,0.05);">
+          <div style="font-size: 36px; font-weight: 800; color: #10b981; line-height: 1;" id="fd-leaves-taken">0</div>
+          <div style="font-size: 11px; color: #10b981; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; margin-top: 12px; opacity: 0.8;">Leaves Taken</div>
+        </div>
+        <div style="flex: 1; background: linear-gradient(145deg, rgba(245,158,11,0.1) 0%, rgba(245,158,11,0.05) 100%); border: 1px solid rgba(245,158,11,0.2); padding: 24px 16px; border-radius: 16px; text-align: center; box-shadow: inset 0 2px 10px rgba(245,158,11,0.05);">
+          <div style="font-size: 36px; font-weight: 800; color: #f59e0b; line-height: 1;" id="fd-cut-pct">0%</div>
+          <div style="font-size: 11px; color: #f59e0b; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; margin-top: 12px; opacity: 0.8;">Salary Cut</div>
+        </div>
+      </div>
+      
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
   <script src="js/api.js?v=1028"></script>
   <script src="js/app.js?v=1028"></script>
@@ -780,66 +873,71 @@
       return deptStr;
     }
 
-    let allTeachers = [];
+    let currentPage = 1;
+    let totalPages = 1;
 
-    async function loadTeachers() {
-      const data = await api('/admin/teachers');
+    async function loadFaculty(page = 1) {
+      currentPage = page;
+      const tbody = document.getElementById('teachers-tbody');
+      if (tbody) {
+        tbody.innerHTML = `<tr><td colspan="8" class="td-loading"><div class="gear-loader"></div></td></tr>`;
+      }
+
+      const searchQuery = encodeURIComponent((document.getElementById('filter-teacher-search')?.value || '').trim());
+      const selectedDept = encodeURIComponent(getUiverseSelectValue('filter-teacher-dept') || '');
+      const selectedFace = encodeURIComponent(getUiverseSelectValue('filter-teacher-face') || '');
+      const selectedStatus = encodeURIComponent(getUiverseSelectValue('filter-teacher-status') || '');
+
+      const url = `/admin/teachers?page=${currentPage}&per_page=15&search=${searchQuery}&department=${selectedDept}&face=${selectedFace}&status=${selectedStatus}`;
+      
+      const data = await api(url);
       if (!data) return;
-      allTeachers = data.teachers || [];
-      displayTeachers();
+      
+      totalPages = data.pages || 1;
+      
+      document.getElementById('page-info').textContent = `Page ${currentPage} of ${totalPages} (${data.total} total)`;
+      document.getElementById('btn-prev-page').disabled = currentPage <= 1;
+      document.getElementById('btn-next-page').disabled = currentPage >= totalPages;
+
+      displayFaculty(data.teachers || []);
     }
 
-    function displayTeachers() {
+    function changePage(delta) {
+      const newPage = currentPage + delta;
+      if (newPage >= 1 && newPage <= totalPages) {
+        loadFaculty(newPage);
+      }
+    }
+
+    // Replace the old frontend filter logic with backend fetch calls on input
+    let searchTimeout = null;
+    document.getElementById('filter-teacher-search')?.addEventListener('input', (e) => {
+      clearTimeout(searchTimeout);
+      searchTimeout = setTimeout(() => loadFaculty(1), 300);
+    });
+
+    document.getElementById('filter-teacher-dept')?.addEventListener('change', () => loadFaculty(1));
+    document.getElementById('filter-teacher-face')?.addEventListener('change', () => loadFaculty(1));
+    document.getElementById('filter-teacher-status')?.addEventListener('change', () => loadFaculty(1));
+
+    function displayFaculty(teachersList) {
       const tbody = document.getElementById('teachers-tbody');
       if (!tbody) return;
 
-      const searchQuery = (document.getElementById('filter-teacher-search')?.value || '').toLowerCase().trim();
-      const selectedDept = getUiverseSelectValue('filter-teacher-dept') || '';
-      const selectedFace = getUiverseSelectValue('filter-teacher-face') || '';
-      const selectedStatus = getUiverseSelectValue('filter-teacher-status') || '';
-
-      const filtered = allTeachers.filter(t => {
-        if (searchQuery) {
-          const nameMatch = (t.full_name || '').toLowerCase().includes(searchQuery);
-          const emailMatch = (t.email || '').toLowerCase().includes(searchQuery);
-          const regNoMatch = (t.reg_no || '').toLowerCase().includes(searchQuery);
-          if (!nameMatch && !emailMatch && !regNoMatch) return false;
-        }
-
-        if (selectedDept) {
-          const nickname = formatDept(t.department);
-          if (nickname !== selectedDept && !(t.department || '').toLowerCase().includes(selectedDept.toLowerCase())) {
-            return false;
-          }
-        }
-
-        if (selectedFace) {
-          if (selectedFace === 'yes' && !t.has_face_encoding) return false;
-          if (selectedFace === 'no' && t.has_face_encoding) return false;
-        }
-
-        if (selectedStatus) {
-          if (selectedStatus === 'active' && !t.is_active) return false;
-          if (selectedStatus === 'inactive' && t.is_active) return false;
-        }
-
-        return true;
-      });
-
-      if (filtered.length === 0) {
+      if (teachersList.length === 0) {
         tbody.innerHTML = `<tr><td colspan="8" class="td-loading" style="color:var(--text-muted)">No matching teachers found.</td></tr>`;
         return;
       }
 
-      tbody.innerHTML = filtered.map(t => {
+      tbody.innerHTML = teachersList.map(t => {
         const isHead = isCurrentAdminHeadAdmin();
         const nickname = formatDept(t.department);
         return `
-          <tr>
+          <tr onclick="openFacultyDetails('${t.teacher_id}')" style="cursor:pointer" class="hover-row">
             <td><code class="reg-id-code">${escHtml(t.reg_no || '—')}</code></td>
             <td>
               <div style="display:flex; align-items:center; gap:12px;">
-                <img src="${t.profile_pic_url || (t.profile_pic ? (t.profile_pic.startsWith('data:') ? t.profile_pic : 'data:image/jpeg;base64,' + t.profile_pic) : 'images/default-avatar.svg')}" alt="${escHtml(t.full_name)}" style="width:32px; height:32px; border-radius:50%; object-fit:cover; background:var(--surface-2); border:1.5px solid rgba(124, 58, 237, 0.2);" onerror="this.src='images/default-avatar.svg'" />
+                <img src="${t.profile_pic ? (t.profile_pic.startsWith('data:') ? t.profile_pic : 'data:image/jpeg;base64,' + t.profile_pic) : 'images/default-avatar.svg'}" alt="${escHtml(t.full_name)}" style="width:32px; height:32px; border-radius:50%; object-fit:cover; background:var(--surface-2); border:1.5px solid rgba(124, 58, 237, 0.2);" onerror="this.src='images/default-avatar.svg'" />
                 <strong>${escHtml(t.full_name)}</strong>
               </div>
             </td>
@@ -848,7 +946,7 @@
             <td><span class="badge badge--${t.has_face_encoding ? 'success' : 'warning'}">${t.has_face_encoding ? '✓ Yes' : '✗ No'}</span></td>
             <td><span class="badge badge--${t.is_active ? 'success' : 'neutral'}">${t.is_active ? 'Active' : 'Inactive'}</span></td>
             <td style="font-size:12px;color:var(--text-muted)">${formatDt(t.created_at)}</td>
-            <td>
+            <td onclick="event.stopPropagation()">
               <div style="display:flex; gap:6px;">
                 <button class="btn-icon" title="Alter Details" onclick="showEditModal('${t.teacher_id}')">  
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>
@@ -858,12 +956,18 @@
             '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="m4.9 4.9 14.2 14.2"></path></svg>' :
             '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><path d="m9 11 3 3L22 4"></path></svg>'}
                 </button>
-                <button class="btn-icon" title="Delete Teacher" onclick="deleteTeacher('${t.teacher_id}')" style="color:#ef4444">
+                <button class="btn-icon" title="Delete Faculty" onclick="deleteTeacher('${t.teacher_id}')" style="color:#ef4444">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"></path><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path><line x1="10" x2="10" y1="11" y2="17"></line><line x1="14" x2="14" y1="11" y2="17"></line></svg>
                 </button>
-                ${isHead ? `
-                <button class="btn-icon" title="Reset Device Lock" onclick="resetDeviceLock('${t.teacher_id}')" style="color:var(--primary);">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line><path d="M12 11h.01"></path></svg>
+                <button class="btn-icon" title="${t.is_device_locked ? 'Release Device Lock' : 'No Device Locked'}" onclick="event.stopPropagation(); ${t.is_device_locked ? `releaseDevice('${t.teacher_id}')` : ''}" style="color:${t.is_device_locked ? '#a855f7' : 'var(--text-muted)'}; ${t.is_device_locked ? '' : 'opacity: 0.5; cursor: default;'}">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"></rect><path d="M12 18h.01"></path></svg>
+                </button>
+                ${!t.setup_complete && (new Date() - new Date(t.created_at)) / (1000 * 60 * 60) <= 24 ? `
+                <button class="btn-icon" title="Resend Welcome Email" onclick="resendWelcomeEmail('${t.teacher_id}', '${escHtml(t.reg_no)}')" style="color:var(--primary)">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+                    <polyline points="22,6 12,13 2,6"></polyline>
+                  </svg>
                 </button>
                 ` : ''}
               </div>
@@ -873,7 +977,7 @@
       }).join('');
     }
 
-    function resetTeachersFilters() {
+    function resetFacultyFilters() {
       const searchInput = document.getElementById('filter-teacher-search');
       if (searchInput) searchInput.value = '';
 
@@ -881,7 +985,7 @@
       setUiverseSelectValue('filter-teacher-face', '');
       setUiverseSelectValue('filter-teacher-status', '');
 
-      displayTeachers();
+      displayFaculty();
     }
 
     function showRegisterModal() {
@@ -889,15 +993,17 @@
       document.getElementById('reg-no').value = '';
       document.getElementById('reg-email').value = '';
       setUiverseSelectValue('reg-department', '');
-      document.getElementById('reg-password').value = '';
-      document.getElementById('reg-is-temp').checked = false;
       document.getElementById('register-error').style.display = 'none';
       document.getElementById('register-success').style.display = 'none';
-      // reset temp mode
-      ['reg-face-section', 'reg-name-section', 'reg-email-section', 'reg-dept-section'].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.style.display = '';
-      });
+      const preview = document.getElementById('reg-face-preview');
+      if (preview) preview.style.display = 'none';
+      const faceErr = document.getElementById('reg-face-error');
+      if (faceErr) faceErr.style.display = 'none';
+      const btnRetake = document.getElementById('btn-retake-cam');
+      if (btnRetake) btnRetake.style.display = 'none';
+      document.getElementById('encoding-badge').style.display = 'none';
+      capturedEncoding = null;
+      capturedProfilePic = null;
       document.getElementById('register-modal').style.display = 'flex';
     }
     function hideRegisterModal() {
@@ -906,108 +1012,320 @@
       capturedEncoding = null;
       capturedProfilePic = null;
       document.getElementById('encoding-badge').style.display = 'none';
+      const preview = document.getElementById('reg-face-preview');
+      if (preview) preview.style.display = 'none';
+      const faceErr = document.getElementById('reg-face-error');
+      if (faceErr) faceErr.style.display = 'none';
+      const btnRetake = document.getElementById('btn-retake-cam');
+      if (btnRetake) btnRetake.style.display = 'none';
     }
 
-    function toggleTempMode() {
-      const isTemp = document.getElementById('reg-is-temp').checked;
-      const hide = isTemp ? 'none' : '';
-      ['reg-face-section', 'reg-name-section', 'reg-email-section', 'reg-dept-section'].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.style.display = hide;
-      });
-      if (isTemp) stopWebcam();
+    function showImportModal() {
+      document.getElementById('import-csv-file').value = '';
+      document.getElementById('import-modal').style.display = 'flex';
     }
+
+    function hideImportModal() {
+      document.getElementById('import-modal').style.display = 'none';
+    }
+
+    async function submitImport() {
+      const fileInput = document.getElementById('import-csv-file');
+      if (!fileInput.files || fileInput.files.length === 0) {
+        uiAlert('Please select a CSV file first.', {type: 'error'});
+        return;
+      }
+      
+      const btn = document.getElementById('btn-import-submit');
+      btn.disabled = true;
+      btn.innerHTML = '<div class="gear-loader loader-sm loader-white"></div>';
+      
+      const formData = new FormData();
+      formData.append('file', fileInput.files[0]);
+      
+      try {
+        const res = await fetch(API_BASE + '/admin/teachers/import', {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${getToken()}`
+          },
+          body: formData
+        });
+        
+        const data = await res.json();
+        if (res.ok) {
+          hideImportModal();
+          // Parse and display errors if any
+          if (data.errors && data.errors.length > 0) {
+            let msg = `${data.message || 'Import successful'} with ${data.errors.length} errors:<br><ul style="text-align:left; max-height: 150px; overflow-y: auto;">`;
+            data.errors.forEach(e => msg += `<li>${e}</li>`);
+            msg += '</ul>';
+            uiAlert(msg);
+          } else {
+            uiAlert(data.message || 'Import successful. Credentials emailed.');
+          }
+          loadFaculty(1);
+        } else {
+          uiAlert(data.error || 'Import failed', {type: 'error'});
+        }
+      } catch (err) {
+        uiAlert('Upload error', {type: 'error'});
+      }
+      
+      btn.disabled = false;
+      btn.textContent = 'Upload';
+    }
+
+    let webcamAnalyzerTimer = null;
 
     async function startWebcam() {
-      webcamStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } });
+      const errEl = document.getElementById('reg-face-error');
+      if (errEl) errEl.style.display = 'none';
+
+      try {
+        webcamStream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: 'user',
+            width: { ideal: 640 },
+            height: { ideal: 640 }
+          }
+        });
+        const video = document.getElementById('reg-webcam');
+        video.srcObject = webcamStream;
+        video.style.display = 'block';
+
+        document.getElementById('reg-face-preview').style.display = 'none';
+        document.getElementById('webcam-placeholder').style.display = 'none';
+        document.getElementById('webcam-hud-guide').style.display = 'block';
+        document.getElementById('webcam-quality-pill').style.display = 'inline-flex';
+        document.getElementById('btn-start-cam').style.display = 'none';
+        document.getElementById('btn-capture').style.display = 'inline-flex';
+        document.getElementById('btn-stop-cam').style.display = 'inline-flex';
+        document.getElementById('btn-retake-cam').style.display = 'none';
+        document.getElementById('encoding-badge').style.display = 'none';
+
+        if (webcamAnalyzerTimer) clearInterval(webcamAnalyzerTimer);
+        webcamAnalyzerTimer = setInterval(analyzeWebcamFrame, 200);
+      } catch (err) {
+        console.error('Camera access error:', err);
+        if (errEl) {
+          errEl.textContent = 'Could not access webcam. Please ensure camera permissions are allowed.';
+          errEl.style.display = 'block';
+        }
+      }
+    }
+
+    function analyzeWebcamFrame() {
       const video = document.getElementById('reg-webcam');
-      video.srcObject = webcamStream;
-      video.style.display = 'block';
-      document.getElementById('webcam-placeholder').style.display = 'none';
-      document.getElementById('btn-start-cam').style.display = 'none';
-      document.getElementById('btn-capture').style.display = 'inline-flex';
-      document.getElementById('btn-stop-cam').style.display = 'inline-flex';
+      if (!video || video.readyState < 2) return;
+
+      const canvas = document.getElementById('reg-canvas');
+      const ctx = canvas.getContext('2d');
+      const SAMPLE = 120;
+      canvas.width = SAMPLE;
+      canvas.height = SAMPLE;
+
+      try {
+        const size = Math.min(video.videoWidth, video.videoHeight);
+        const startX = (video.videoWidth - size) / 2;
+        const startY = (video.videoHeight - size) / 2;
+        ctx.drawImage(video, startX, startY, size, size, 0, 0, SAMPLE, SAMPLE);
+
+        const imgData = ctx.getImageData(0, 0, SAMPLE, SAMPLE);
+        const data = imgData.data;
+        let sumLum = 0;
+        let diffSum = 0;
+
+        for (let i = 0; i < data.length; i += 4) {
+          const lum = 0.299 * data[i] + 0.587 * data[i+1] + 0.114 * data[i+2];
+          sumLum += lum;
+          if (i + 8 < data.length) {
+            const nextLum = 0.299 * data[i+4] + 0.587 * data[i+5] + 0.114 * data[i+6];
+            diffSum += Math.abs(lum - nextLum);
+          }
+        }
+
+        const avgLum = sumLum / (data.length / 4);
+        const edgeScore = diffSum / (data.length / 4);
+
+        const pill = document.getElementById('webcam-quality-pill');
+        const dot = document.getElementById('pill-indicator');
+        const text = document.getElementById('pill-text');
+
+        if (!pill || !dot || !text) return;
+
+        if (avgLum < 45) {
+          dot.style.background = '#ef4444';
+          pill.style.borderColor = 'rgba(239, 68, 68, 0.4)';
+          pill.style.color = '#ef4444';
+          text.textContent = 'Lighting dull — move to brighter area';
+        } else if (avgLum > 228) {
+          dot.style.background = '#f59e0b';
+          pill.style.borderColor = 'rgba(245, 158, 11, 0.4)';
+          pill.style.color = '#f59e0b';
+          text.textContent = 'Too bright / harsh glare';
+        } else if (edgeScore < 2.5) {
+          dot.style.background = '#f59e0b';
+          pill.style.borderColor = 'rgba(245, 158, 11, 0.4)';
+          pill.style.color = '#f59e0b';
+          text.textContent = 'Camera shaky / blurry — hold steady';
+        } else {
+          dot.style.background = '#10b981';
+          pill.style.borderColor = 'rgba(16, 185, 129, 0.4)';
+          pill.style.color = '#10b981';
+          text.textContent = 'Optimal lighting & focus — ready to capture';
+        }
+      } catch (_) {}
     }
 
     function stopWebcam() {
-      if (webcamStream) { webcamStream.getTracks().forEach(t => t.stop()); webcamStream = null; }
-      document.getElementById('reg-webcam').style.display = 'none';
-      document.getElementById('webcam-placeholder').style.display = 'flex';
-      document.getElementById('btn-start-cam').style.display = 'inline-flex';
-      document.getElementById('btn-capture').style.display = 'none';
-      document.getElementById('btn-stop-cam').style.display = 'none';
+      if (webcamAnalyzerTimer) {
+        clearInterval(webcamAnalyzerTimer);
+        webcamAnalyzerTimer = null;
+      }
+      if (webcamStream) {
+        webcamStream.getTracks().forEach(t => t.stop());
+        webcamStream = null;
+      }
+      const video = document.getElementById('reg-webcam');
+      if (video) video.style.display = 'none';
+
+      const pill = document.getElementById('webcam-quality-pill');
+      if (pill) pill.style.display = 'none';
+      const hud = document.getElementById('webcam-hud-guide');
+      if (hud) hud.style.display = 'none';
+      const placeholder = document.getElementById('webcam-placeholder');
+      if (placeholder) placeholder.style.display = 'flex';
+      const btnStart = document.getElementById('btn-start-cam');
+      if (btnStart) btnStart.style.display = 'inline-flex';
+      const btnCap = document.getElementById('btn-capture');
+      if (btnCap) btnCap.style.display = 'none';
+      const btnStop = document.getElementById('btn-stop-cam');
+      if (btnStop) btnStop.style.display = 'none';
+    }
+
+    function retakeWebcam() {
+      const preview = document.getElementById('reg-face-preview');
+      if (preview) preview.style.display = 'none';
+      capturedEncoding = null;
+      capturedProfilePic = null;
+      const badge = document.getElementById('encoding-badge');
+      if (badge) badge.style.display = 'none';
+      startWebcam();
     }
 
     async function captureFace() {
       const video = document.getElementById('reg-webcam');
       const canvas = document.getElementById('reg-canvas');
+      const btn = document.getElementById('btn-capture');
+      const errEl = document.getElementById('reg-face-error');
 
-      // Crop to a center square
+      if (errEl) errEl.style.display = 'none';
+
+      const origText = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<div class="gear-loader loader-sm loader-white" style="display:inline-block; vertical-align:middle; margin-right:6px;"></div> Auditing Quality…';
+
+      const TARGET = 400;
       const size = Math.min(video.videoWidth, video.videoHeight);
       const startX = (video.videoWidth - size) / 2;
       const startY = (video.videoHeight - size) / 2;
 
-      canvas.width = size;
-      canvas.height = size;
+      canvas.width = TARGET;
+      canvas.height = TARGET;
       canvas.getContext('2d').drawImage(
         video,
         startX, startY, size, size,
-        0, 0, size, size
+        0, 0, TARGET, TARGET
       );
 
-      const b64 = canvas.toDataURL('image/jpeg', 0.8).split(',')[1];
+      const b64 = canvas.toDataURL('image/jpeg', 0.85).split(',')[1];
 
-      const data = await api('/admin/encode-face', 'POST', { image: b64 });
-      if (data && data.encoding) {
-        capturedEncoding = data.encoding;
-        capturedProfilePic = b64;
-        document.getElementById('encoding-badge').style.display = 'inline-flex';
-        stopWebcam();
+      try {
+        const data = await api('/admin/encode-face', 'POST', { image: b64 });
+        btn.disabled = false;
+        btn.innerHTML = origText;
+
+        if (data && data.encoding) {
+          capturedEncoding = data.encoding;
+          capturedProfilePic = b64;
+
+          if (webcamAnalyzerTimer) {
+            clearInterval(webcamAnalyzerTimer);
+            webcamAnalyzerTimer = null;
+          }
+          if (webcamStream) {
+            webcamStream.getTracks().forEach(t => t.stop());
+            webcamStream = null;
+          }
+          video.style.display = 'none';
+          document.getElementById('webcam-quality-pill').style.display = 'none';
+          document.getElementById('webcam-hud-guide').style.display = 'none';
+
+          const preview = document.getElementById('reg-face-preview');
+          preview.src = 'data:image/jpeg;base64,' + b64;
+          preview.style.display = 'block';
+
+          document.getElementById('encoding-badge').style.display = 'inline-flex';
+          document.getElementById('btn-capture').style.display = 'none';
+          document.getElementById('btn-stop-cam').style.display = 'none';
+          document.getElementById('btn-retake-cam').style.display = 'inline-flex';
+          document.getElementById('btn-start-cam').style.display = 'none';
+        } else {
+          if (errEl) {
+            errEl.textContent = 'Biometric check failed. Please adjust lighting/angle and try again.';
+            errEl.style.display = 'block';
+          }
+        }
+      } catch (err) {
+        btn.disabled = false;
+        btn.innerHTML = origText;
+        if (errEl) {
+          errEl.textContent = err.message || 'Face enrollment failed. Please hold steady and try again.';
+          errEl.style.display = 'block';
+        }
       }
     }
 
     async function submitRegister() {
-      const isTemp = document.getElementById('reg-is-temp').checked;
       const regNo = document.getElementById('reg-no').value.trim();
-      const password = document.getElementById('reg-password').value;
       const errEl = document.getElementById('register-error');
       const okEl = document.getElementById('register-success');
       errEl.style.display = 'none'; okEl.style.display = 'none';
 
-      if (isTemp) {
-        // Quick registration — only reg_no + password needed
-        if (!regNo || !password) {
-          errEl.textContent = 'Registration Number and Password are required'; errEl.style.display = 'block'; return;
+      try {
+        const name = document.getElementById('reg-name').value.trim();
+        const email = document.getElementById('reg-email').value.trim();
+        const department = (getUiverseSelectValue('reg-department') || '').trim();
+        const role = (getUiverseSelectValue('reg-role') || '').trim();
+        const phoneNo = document.getElementById('reg-phone').value.trim();
+
+        if (!regNo || !name || !email || !department || !role || !phoneNo) {
+          errEl.textContent = 'All basic details are required.'; errEl.style.display = 'block'; return;
         }
-        const payload = { is_temporary: true, reg_no: regNo, password };
+
+        const payload = {
+          reg_no: regNo,
+          full_name: name,
+          email: email,
+          department: department,
+          role: role,
+          phone_no: phoneNo
+        };
+
+        if (capturedEncoding) {
+          payload.face_encoding = capturedEncoding;
+          payload.profile_pic = capturedProfilePic;
+        }
+
         const data = await api('/admin/teachers', 'POST', payload);
         if (data) {
           hideRegisterModal();
-          loadTeachers();
-          showCredentialShare(regNo, password);
+          loadFaculty();
+          uiAlert(data.message || "Teacher created successfully!");
         }
-        return;
-      }
-
-      const name = document.getElementById('reg-name').value.trim();
-      const email = document.getElementById('reg-email').value.trim();
-      const department = (getUiverseSelectValue('reg-department') || '').trim();
-      const role = (getUiverseSelectValue('reg-role') || '').trim();
-      const phoneNo = document.getElementById('reg-phone').value.trim();
-
-      if (!name || !regNo || !email || !password || !department || !role || !phoneNo) {
-        errEl.textContent = 'All fields are required'; errEl.style.display = 'block'; return;
-      }
-
-      const payload = { full_name: name, reg_no: regNo, email, department, role: role, phone_no: phoneNo, password };
-      if (capturedEncoding) payload.face_encoding = capturedEncoding;
-      if (capturedProfilePic) payload.profile_pic = capturedProfilePic;
-
-      const data = await api('/admin/teachers', 'POST', payload);
-      if (data) {
-        okEl.textContent = `Teacher "${name}" registered successfully!`;
-        okEl.style.display = 'block';
-        setTimeout(() => { hideRegisterModal(); loadTeachers(); }, 1500);
+      } catch (err) {
+        errEl.textContent = err.message || 'Failed to register'; errEl.style.display = 'block';
       }
     }
 
@@ -1021,14 +1339,73 @@
       document.getElementById('edit-no').value = t.reg_no || '';
       document.getElementById('edit-email').value = t.email;
       document.getElementById('edit-phone').value = t.phone_no || '';
-      // Pre-select role in the dropdown
       setUiverseSelectValue('edit-role', t.role || '');
-      // Pre-select the department in the dropdown
       setUiverseSelectValue('edit-department', t.department || '');
       document.getElementById('edit-password').value = '';
       document.getElementById('edit-modal').style.display = 'flex';
       document.getElementById('edit-error').style.display = 'none';
       document.getElementById('edit-success').style.display = 'none';
+
+      // Show face re-registration permission status
+      _updateFaceReregisterUI(t);
+    }
+
+    function _updateFaceReregisterUI(teacher) {
+      const badge = document.getElementById('face-reregister-active-badge');
+      const btn = document.getElementById('btn-allow-face-reregister');
+      const statusText = document.getElementById('face-reregister-status-text');
+      const countdown = document.getElementById('face-reregister-countdown');
+
+      if (teacher.face_reregister_allowed && teacher.face_reregister_until) {
+        const expiresStr = teacher.face_reregister_until.endsWith('Z') ? teacher.face_reregister_until : teacher.face_reregister_until + 'Z';
+        const expiresAt = new Date(expiresStr);
+        const secsLeft = Math.max(0, Math.floor((expiresAt - Date.now()) / 1000));
+        const h = Math.floor(secsLeft / 3600);
+        const m = Math.floor((secsLeft % 3600) / 60);
+        countdown.textContent = `Active — expires in ${h}h ${String(m).padStart(2,'0')}m`;
+        badge.style.display = 'flex';
+        btn.style.opacity = '0.45';
+        btn.disabled = true;
+        statusText.textContent = 'Permission already granted — waiting for teacher to re-scan';
+      } else {
+        badge.style.display = 'none';
+        btn.style.opacity = '1';
+        btn.disabled = false;
+        statusText.textContent = 'Grant teacher permission to re-scan their face in the app';
+      }
+    }
+
+    async function releaseDevice(id) {
+      if (!await uiConfirm('Are you sure you want to release the device lock for this teacher? This allows them to log in on a new device.', { danger: true })) return;
+      const data = await api('/admin/teachers/' + id + '/release-device', 'POST');
+      if (data) {
+        showToast('Device lock released successfully');
+        loadFaculty();
+      }
+    }
+
+    async function allowFaceReregister() {
+      const id = document.getElementById('edit-id').value;
+      if (!id) return;
+
+      if (!await uiConfirm('Grant this teacher a 4-hour window to re-register their face from the mobile app?')) return;
+
+      const btn = document.getElementById('btn-allow-face-reregister');
+      const origHTML = btn.innerHTML;
+      btn.innerHTML = '<div class="gear-loader loader-sm loader-white" style="display:inline-block; margin:-10px;"></div>';
+      btn.disabled = true;
+
+      const data = await api('/admin/teachers/' + id + '/allow-face-reregister', 'POST');
+      btn.innerHTML = origHTML;
+
+      if (data) {
+        showToast('Face re-registration enabled for 4 hours ✓');
+        // Reload teacher to update UI badge
+        const res = await api('/admin/teachers/' + id);
+        if (res && res.teacher) _updateFaceReregisterUI(res.teacher);
+      } else {
+        btn.disabled = false;
+      }
     }
 
     function hideEditModal() {
@@ -1066,9 +1443,9 @@
 
       const data = await api('/admin/teachers/' + id, 'PATCH', payload);
       if (data) {
-        okEl.textContent = 'Teacher updated successfully!';
+        okEl.textContent = 'Faculty updated successfully!';
         okEl.style.display = 'block';
-        setTimeout(() => { hideEditModal(); loadTeachers(); }, 1500);
+        setTimeout(() => { hideEditModal(); loadFaculty(); }, 1500);
       }
     }
 
@@ -1076,8 +1453,8 @@
       if (!await uiConfirm(`Are you sure you want to ${currentStatus ? 'deactivate' : 'activate'} this teacher?`, { danger: currentStatus })) return;
       const data = await api('/admin/teachers/' + id, 'PATCH', { is_active: !currentStatus });
       if (data) {
-        showToast('Teacher status updated');
-        loadTeachers();
+        showToast('Faculty status updated');
+        loadFaculty();
       }
     }
 
@@ -1085,84 +1462,14 @@
       if (!await uiConfirm('Are you sure you want to permanently delete this teacher? This cannot be undone.', { danger: true })) return;
       const data = await api('/admin/teachers/' + id, 'DELETE');
       if (data) {
-        showToast('Teacher deleted');
-        loadTeachers();
+        showToast('Faculty deleted');
+        loadFaculty();
       }
     }
 
-    async function resetDeviceLock(id) {
-      if (!await uiConfirm('Are you sure you want to clear the device lock for this teacher? This allows them to log in on a new device.', { danger: true })) return;
-      const data = await api('/admin/teachers/' + id + '/reset-device', 'POST');
-      if (data) {
-        showToast('Device lock cleared successfully');
-      }
-    }
-
-    // Share Modal Functions
-    let currentShareCreds = null;
-
+    // Share Modal Functions Removed - Handled via automatic emails
     function showCredentialShare(regNo, password) {
-      currentShareCreds = { regNo, password };
-
-      // Compact structured card (display only)
-      document.getElementById('cred-card').innerHTML = `
-        <div style="font-size:12px;color:var(--text-muted);margin-bottom:10px;font-family:inherit;">Temporary credentials for the GeoFace Teacher App</div>
-        <div style="display:flex;flex-direction:column;gap:8px;">
-          <div style="display:flex;align-items:center;justify-content:space-between;background:var(--surface-3,rgba(255,255,255,0.05));border-radius:6px;padding:8px 12px;">
-            <span style="font-size:11px;color:var(--text-muted);font-family:inherit;text-transform:uppercase;letter-spacing:.5px;">Reg ID</span>
-            <code style="font-size:13px;font-weight:700;color:var(--text);">${escHtml(regNo)}</code>
-          </div>
-          <div style="display:flex;align-items:center;justify-content:space-between;background:var(--surface-3,rgba(255,255,255,0.05));border-radius:6px;padding:8px 12px;">
-            <span style="font-size:11px;color:var(--text-muted);font-family:inherit;text-transform:uppercase;letter-spacing:.5px;">Password</span>
-            <code style="font-size:13px;font-weight:700;color:var(--text);">${escHtml(password)}</code>
-          </div>
-          <div style="display:flex;align-items:center;justify-content:space-between;background:rgba(139,92,246,0.08);border:1px solid rgba(139,92,246,0.2);border-radius:6px;padding:8px 12px;gap:8px;">
-            <span style="font-size:11px;color:var(--text-muted);font-family:inherit;text-transform:uppercase;letter-spacing:.5px;white-space:nowrap;">App</span>
-            <a href="https://github.com/ShanuZz334/GeoFensing/releases/download/v1.0.0/GeoFace.apk" target="_blank" style="font-size:12px;font-weight:600;color:var(--primary);text-decoration:none;word-break:break-all;">Download GeoFace.apk ↗</a>
-          </div>
-        </div>
-        <div style="margin-top:10px;font-size:11px;color:var(--text-muted);font-family:inherit;line-height:1.6;">⚠ Change password on first login &nbsp;·&nbsp; Keep credentials confidential</div>
-      `;
-      document.getElementById('share-modal').style.display = 'flex';
-    }
-
-    function closeShareModal() {
-      document.getElementById('share-modal').style.display = 'none';
-      currentShareCreds = null;
-    }
-
-    function shareViaWhatsApp() {
-      if (!currentShareCreds) return;
-      const msg = encodeURIComponent(`Welcome to GeoFace!\n\nYour temporary registration has been successfully completed.\n\nPlease use the credentials below to log in to the GeoFace Teacher App and complete your facial verification setup.\n\n*Registration ID:* ${currentShareCreds.regNo}\n*Temporary Password:* ${currentShareCreds.password}\n\n*Download the App:*\nhttps://github.com/ShanuZz334/GeoFensing/releases/download/v1.0.0/GeoFace.apk\n\n*Important:*\n• Please change your password after your first login.\n• Do not share your credentials with anyone.\n• Keep this information secure and confidential.\n\nIf you experience any issues during login or registration, please contact the administrator.\n\nThank you,\nGeoFace Team`);
-      window.open(`https://wa.me/?text=${msg}`, '_blank');
-    }
-
-    function shareViaEmail() {
-      if (!currentShareCreds) return;
-      const subject = encodeURIComponent('Your GeoFace Teacher App Credentials');
-      const body = encodeURIComponent(`Welcome to GeoFace!\n\nYour temporary registration has been successfully completed.\n\nPlease use the credentials below to log in to the GeoFace Teacher App and complete your facial verification setup.\n\nRegistration ID: ${currentShareCreds.regNo}\nTemporary Password: ${currentShareCreds.password}\n\nDownload the App:\nhttps://github.com/ShanuZz334/GeoFensing/releases/download/v1.0.0/GeoFace.apk\n\nImportant:\n• Please change your password after your first login.\n• Do not share your credentials with anyone.\n• Keep this information secure and confidential.\n\nIf you experience any issues during login or registration, please contact the administrator.\n\nThank you,\nGeoFace Team`);
-      window.location.href = `mailto:?subject=${subject}&body=${body}`;
-    }
-
-    async function copyCredentials() {
-      if (!currentShareCreds) return;
-      const msg = `Welcome to GeoFace!\n\nYour temporary registration has been successfully completed.\n\nPlease use the credentials below to log in to the GeoFace Teacher App and complete your facial verification setup.\n\nRegistration ID: ${currentShareCreds.regNo}\nTemporary Password: ${currentShareCreds.password}\n\nDownload the App:\nhttps://github.com/ShanuZz334/GeoFensing/releases/download/v1.0.0/GeoFace.apk\n\nImportant:\n• Please change your password after your first login.\n• Do not share your credentials with anyone.\n• Keep this information secure and confidential.\n\nIf you experience any issues during login or registration, please contact the administrator.\n\nThank you,\nGeoFace Team`;
-      try {
-        await navigator.clipboard.writeText(msg);
-        const btn = document.getElementById('btn-copy-cred');
-        const origHtml = btn.innerHTML;
-        btn.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg> Copied!`;
-        btn.style.color = '#10b981'; // success color
-        btn.style.borderColor = '#10b981';
-        setTimeout(() => {
-          btn.innerHTML = origHtml;
-          btn.style.color = '';
-          btn.style.borderColor = '';
-        }, 2000);
-      } catch (err) {
-        console.error('Failed to copy', err);
-        showToast('Failed to copy to clipboard');
-      }
+       uiAlert("Credentials have been automatically emailed to the teacher.");
     }
 
     // TOTP Auto-Refresh Logic
@@ -1221,10 +1528,172 @@
     }
 
     initApp('teachers', () => {
-      loadTeachers();
+      loadFaculty();
       fetchNewTOTP(); // start auto-refreshing TOTP on load
     });
-  </script>
+
+
+    async function resendWelcomeEmail(teacherId, regNo) {
+      const confirmed = await window.uiConfirm('Resend Email', `Are you sure you want to resend the welcome email (with a new auto-generated password) for ${regNo}?`);
+      if (!confirmed) return;
+      
+      try {
+        const res = await fetch(API_BASE + `/admin/teachers/${teacherId}/resend_email`, {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${getToken()}` }
+        });
+        const data = await res.json();
+        if (res.ok) {
+          uiAlert(data.message || "Email resent successfully.");
+        } else {
+          uiAlert(data.error || 'Failed to resend email', {type: 'error'});
+        }
+      } catch (e) {
+        uiAlert('Error connecting to server', {type: 'error'});
+      }
+    }
+  
+
+    async function openFacultyDetails(facultyId) {
+      const modal = document.getElementById('faculty-details-modal');
+      const nameEl = document.getElementById('fd-name');
+      const regEl = document.getElementById('fd-reg');
+      const deptEl = document.getElementById('fd-dept');
+      const roleEl = document.getElementById('fd-role');
+      const phoneEl = document.getElementById('fd-phone');
+      const emailEl = document.getElementById('fd-email');
+      const faceEl = document.getElementById('fd-face');
+      const statusEl = document.getElementById('fd-status');
+      const todayStatusEl = document.getElementById('fd-today-status');
+      const photoEl = document.getElementById('fd-photo');
+      const leavesTakenEl = document.getElementById('fd-leaves-taken');
+      const cutPctEl = document.getElementById('fd-cut-pct');
+      
+      // Reset values to loading states
+      nameEl.textContent = 'Loading...';
+      regEl.textContent = '...';
+      deptEl.textContent = '...';
+      roleEl.textContent = '...';
+      phoneEl.textContent = '...';
+      emailEl.textContent = '...';
+      faceEl.textContent = '...';
+      statusEl.textContent = '...';
+      todayStatusEl.textContent = 'Loading Status...';
+      leavesTakenEl.textContent = '...';
+      cutPctEl.textContent = '...';
+      photoEl.src = 'images/default-avatar.svg';
+      
+      // Show modal in loading state
+      modal.style.display = 'flex';
+      
+      try {
+        // Fetch full stats and details (with cache buster)
+        const res = await api(`/admin/teachers/${facultyId}/stats?_t=${Date.now()}`);
+        if (res) {
+          let t = res.teacher;
+          if (!t) {
+             const tRes = await api(`/admin/teachers/${facultyId}`);
+             if (tRes && tRes.teacher) {
+               t = tRes.teacher;
+             }
+          }
+          
+          if (t) {
+            nameEl.textContent = t.full_name || 'Unknown';
+            regEl.textContent = t.reg_no || '—';
+            deptEl.textContent = t.department || '—';
+            roleEl.textContent = t.role || 'Faculty';
+            phoneEl.textContent = t.phone_no || '—';
+            emailEl.textContent = t.email || '—';
+            
+            faceEl.textContent = t.has_face_encoding ? 'Face Encoded' : 'No Face Data';
+            faceEl.className = `badge badge--${t.has_face_encoding ? 'success' : 'warning'}`;
+            
+            statusEl.textContent = t.is_active ? 'Active' : 'Inactive';
+            statusEl.className = `badge badge--${t.is_active ? 'success' : 'neutral'}`;
+            
+            if (t.profile_pic) {
+              photoEl.src = t.profile_pic.startsWith('data:') ? t.profile_pic : 'data:image/jpeg;base64,' + t.profile_pic;
+            }
+          }
+          
+          todayStatusEl.textContent = res.today_status || 'Unknown';
+          if (res.today_status === 'In Campus') {
+             todayStatusEl.style.color = '#10b981';
+             todayStatusEl.style.background = 'rgba(16, 185, 129, 0.1)';
+             todayStatusEl.style.borderColor = 'rgba(16, 185, 129, 0.2)';
+          } else if (res.today_status === 'Absent' || res.today_status === 'Checked Out') {
+             todayStatusEl.style.color = '#ef4444';
+             todayStatusEl.style.background = 'rgba(239, 68, 68, 0.1)';
+             todayStatusEl.style.borderColor = 'rgba(239, 68, 68, 0.2)';
+          } else {
+             todayStatusEl.style.color = '#f59e0b';
+             todayStatusEl.style.background = 'rgba(245, 158, 11, 0.1)';
+             todayStatusEl.style.borderColor = 'rgba(245, 158, 11, 0.2)';
+          }
+          
+          leavesTakenEl.textContent = res.leaves_taken || 0;
+          cutPctEl.textContent = (res.cut_pct || 0) + '%';
+        }
+      } catch (e) {
+        console.error("Error opening faculty details", e);
+        nameEl.textContent = 'Error Loading Data';
+      }
+    }
+
+    async function shareFacultyCard() {
+      const card = document.getElementById('faculty-card-capture');
+      if (!card) return;
+      
+      try {
+        const canvas = await html2canvas(card, {
+          backgroundColor: '#0f172a', // var(--bg)
+          scale: 2, // High res
+          useCORS: true
+        });
+        
+        canvas.toBlob(async (blob) => {
+          if (!blob) {
+            showToast('Failed to generate image', 'error');
+            return;
+          }
+          
+          const name = document.getElementById('fd-name').textContent.replace(/\s+/g, '_');
+          const file = new File([blob], `Faculty_${name}.png`, { type: 'image/png' });
+          
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            try {
+              await navigator.share({
+                title: 'Faculty Details',
+                text: 'Here are the details for ' + name,
+                files: [file]
+              });
+            } catch (err) {
+              console.log('Share cancelled or failed', err);
+              downloadCard(blob, name);
+            }
+          } else {
+            downloadCard(blob, name);
+          }
+        }, 'image/png');
+      } catch (err) {
+        console.error('Error creating image', err);
+        showToast('Failed to create image', 'error');
+      }
+    }
+    
+    function downloadCard(blob, name) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Faculty_${name}.png`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+</script>
 </body>
 
 </html>

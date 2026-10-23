@@ -13,7 +13,7 @@ from flask_jwt_extended import create_access_token, jwt_required, get_jwt_identi
 from ..extensions import bcrypt, db
 from ..models import Teacher
 from ..utils.validators import validate_login_payload, validate_teacher_register_payload
-from ..services.face_service import add_face_to_collection
+from ..services.face_service import add_face_to_collection, enroll_face
 
 auth_bp = Blueprint("auth", __name__)
 
@@ -66,14 +66,17 @@ def login():
         return jsonify({"error": "Device ID is required for login"}), 400
 
     # Look up teacher
-    teacher = Teacher.query.filter_by(reg_no=reg_no, is_active=True).first()
+    teacher = Teacher.query.filter_by(reg_no=reg_no).first()
 
     if teacher is None:
-        return jsonify({"error": "Invalid credentials"}), 401
+        return jsonify({"error": "Registration number not found. Please check your Registration No."}), 401
+
+    if not teacher.is_active:
+        return jsonify({"error": "Account is deactivated. Please contact administrator."}), 403
 
     # Constant-time password check
     if not bcrypt.check_password_hash(teacher.password_hash, password):
-        return jsonify({"error": "Invalid credentials"}), 401
+        return jsonify({"error": "Incorrect password. Please check your password."}), 401
 
     # Ensure this physical device isn't already locked to a DIFFERENT teacher
     existing_owner = Teacher.query.filter_by(locked_device_id=device_id).first()
@@ -192,9 +195,9 @@ def complete_setup():
 
     profile_pic = data.get("profile_pic")
     if profile_pic:
-        encoding = add_face_to_collection(profile_pic)
-        if not encoding:
-            return jsonify({"error": "Failed to detect face in the provided image. Please take a clearer photo."}), 400
+        encoding, err_code, err_msg = enroll_face(profile_pic)
+        if err_code or not encoding:
+            return jsonify({"error": err_msg or "Failed to detect face in the provided image. Please take a clearer photo."}), 400
         teacher.profile_pic = profile_pic
         teacher.face_encoding = encoding
     elif not teacher.face_encoding or not any(v != 0 for v in teacher.face_encoding):
@@ -240,16 +243,28 @@ def update_profile():
     data = request.get_json(silent=True) or {}
     
     if "email" in data:
-        email = data["email"].strip().lower()
+        email = data["email"]
+        if not isinstance(email, str):
+            return jsonify({"error": "email must be a string"}), 400
+        email = email.strip().lower()
         if Teacher.query.filter(Teacher.email == email, Teacher.teacher_id != teacher_id).first():
             return jsonify({"error": "A teacher with this email already exists"}), 409
         teacher.email = email
         
     if "phone_no" in data:
-        teacher.phone_no = data["phone_no"].strip()
+        phone = data["phone_no"]
+        if not isinstance(phone, str):
+            return jsonify({"error": "phone_no must be a string"}), 400
+        teacher.phone_no = phone.strip()
         
-    if "password" in data and len(data["password"]) >= 8:
-        teacher.password_hash = bcrypt.generate_password_hash(data["password"]).decode("utf-8")
+    if "password" in data:
+        pwd = data["password"]
+        if not isinstance(pwd, str):
+            return jsonify({"error": "password must be a string"}), 400
+        if len(pwd) >= 8:
+            teacher.password_hash = bcrypt.generate_password_hash(pwd).decode("utf-8")
+        else:
+            return jsonify({"error": "Password must be at least 8 characters"}), 400
         
     if "profile_pic" in data:
         teacher.profile_pic = data["profile_pic"]
@@ -288,9 +303,9 @@ def reregister_face():
         return jsonify({"error": "image field is required"}), 400
 
     # Run InsightFace on new image
-    encoding = add_face_to_collection(b64_image)
-    if not encoding:
-        return jsonify({"error": "No face detected in the image. Please take a clearer selfie and try again."}), 422
+    encoding, err_code, err_msg = enroll_face(b64_image)
+    if err_code or not encoding:
+        return jsonify({"error": err_msg or "No face detected in the image. Please take a clearer selfie and try again."}), 422
 
     # Update face encoding, profile pic, and clear permission
     teacher.face_encoding = encoding

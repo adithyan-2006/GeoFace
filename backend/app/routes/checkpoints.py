@@ -146,43 +146,12 @@ def get_my_checkpoints():
 @checkpoints_bp.route("/checkpoints/<cp_id>/attend", methods=["POST"])
 @jwt_required()
 def attend_checkpoint(cp_id):
-    teacher_id = get_jwt_identity()
-    if _is_admin(teacher_id):
-        return jsonify({"status": "failure", "reason": "Faculty access required"}), 403
-
-    teacher = Teacher.query.get(teacher_id)
-    if not teacher:
-        return jsonify({"status": "failure", "reason": "Faculty not found"}), 404
-
-    cp = EventCheckpoint.query.get(cp_id)
-    if not cp:
-        return jsonify({"status": "failure", "reason": "Checkpoint not found"}), 404
-
-    if not cp.is_active():
-        return jsonify({"status": "failure", "reason": "This checkpoint has expired or not yet started"}), 400
-
-    if not cp.faculty_qualifies(teacher):
-        return jsonify({"status": "failure", "reason": "You are not assigned to this checkpoint"}), 403
-
-    data = request.get_json(silent=True) or {}
-    lat = data.get("lat")
-    lng = data.get("lng")
-
-    if lat is None or lng is None:
-        return jsonify({"status": "failure", "reason": "lat and lng are required"}), 400
-
-    distance = _haversine_distance(float(lat), float(lng), cp.lat, cp.lng)
-    buffer = 20  # 20m GPS buffer
-    if distance > cp.radius + buffer:
-        return jsonify({
-            "status": "failure",
-            "reason": f"You are {round(distance)}m away from the checkpoint. You need to be within {round(cp.radius)}m.",
-            "distance_m": round(distance),
-        }), 400
-
+    """
+    SECURITY POLICY: Unverified direct checkpoint attendance is prohibited.
+    Faculty attendance at checkpoints must be verified via the full AI biometric
+    pipeline: POST /verify with { checkpoint_id, frames, latitude, longitude, timestamp }.
+    """
     return jsonify({
-        "status": "success",
-        "message": "Attendance marked successfully!",
-        "checkpoint_name": cp.name,
-        "distance_m": round(distance),
-    }), 200
+        "status": "failure",
+        "reason": "Direct unverified attendance is disabled. Checkpoint attendance requires full biometric camera verification via /verify.",
+    }), 400

@@ -5,8 +5,16 @@
   <meta charset="UTF-8" />
   <link rel="icon" type="image/png" href="favicon.png" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script>
+    (function() {
+      const saved = localStorage.getItem('geoface_admin_theme');
+      const prefersLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+      document.documentElement.setAttribute('data-theme', saved || (prefersLight ? 'light' : 'dark'));
+    })();
+  </script>
+
   <title>GeoFace Admin — Alert Center</title>
-  <link rel="stylesheet" href="css/styles.css?v=9" />
+  <link rel="stylesheet" href="css/styles.css?v=2026_6" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
@@ -28,7 +36,7 @@
     /* Proportional columns for Alerts Center */
     .data-table th:nth-child(1), .data-table td:nth-child(1) { width: 16%; } /* Timestamp */
     .data-table th:nth-child(2), .data-table td:nth-child(2) { width: 22%; } /* Type */
-    .data-table th:nth-child(3), .data-table td:nth-child(3) { width: 18%; } /* Teacher */
+    .data-table th:nth-child(3), .data-table td:nth-child(3) { width: 18%; } /* Faculty */
     .data-table th:nth-child(4), .data-table td:nth-child(4) { width: 26%; } /* Description */
     .data-table th:nth-child(5), .data-table td:nth-child(5) { width: 18%; } /* Action */
 
@@ -184,7 +192,7 @@
         </a>
         <a href="teachers.html" class="nav-item" id="nav-teachers">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z"/></svg>
-          Teachers
+          Faculty
         </a>
         <a href="logs.html" class="nav-item" id="nav-logs">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25zM6.75 12h.008v.008H6.75V12zm0 3h.008v.008H6.75V15zm0 3h.008v.008H6.75V18z"/></svg>
@@ -193,6 +201,10 @@
         <a href="audit.html" class="nav-item" id="nav-audit">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"/></svg>
           Reports
+        </a>
+        <a href="leaves.html" class="nav-item" id="nav-leaves">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5m-9-6h.008v.008H12v-.008zM12 15h.008v.008H12V15zm0 2.25h.008v.008H12v-.008zM9.75 15h.008v.008H9.75V15zm0 2.25h.008v.008H9.75v-.008zM7.5 15h.008v.008H7.5V15zm0 2.25h.008v.008H7.5v-.008zm6.75-4.5h.008v.008h-.008v-.008zm0 2.25h.008v.008h-.008V15zm0 2.25h.008v.008h-.008v-.008zm2.25-4.5h.008v.008H16.5v-.008zm0 2.25h.008v.008H16.5V15z"/></svg>
+          Leaves
         </a>
         <a href="map.html" class="nav-item" id="nav-map">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 6.75V15m6-6v8.25m.503-3.46c.453-.172.806-.5 1.026-.915a2.25 2.25 0 00-.834-2.923c-.426-.258-.87-.492-1.32-.7l-.156-.07a2.25 2.25 0 01-1.055-1.94V4.5c0-.621-.504-1.125-1.125-1.125h-3c-.621 0-1.125.504-1.125 1.125v1.233c0 .822-.443 1.577-1.157 1.986l-.117.067a2.25 2.25 0 01-1.2 2.01c-.266.136-.534.275-.802.417a2.25 2.25 0 00-.81 3.01c.25.438.613.79 1.06 1.02a2.25 2.25 0 011.023 1.94V19.5c0 .621.504 1.125 1.125 1.125h3c.621 0 1.125-.504 1.125-1.125v-1.233c0-.822.443-1.577 1.157-1.986l.117-.067a2.25 2.25 0 011.2-2.01z"/></svg>
@@ -206,7 +218,17 @@
     </div>
     
     <div class="navbar-right">
-      <div class="nav-bell" onclick="window.location.href='alerts.html'">
+            <!-- Theme Toggle Pill -->
+      <button class="nav-theme-toggle" id="nav-theme-toggle" aria-label="Toggle Theme" title="Switch Theme (Light / Dark)" onclick="toggleAdminTheme()">
+        <svg class="theme-icon sun-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <circle cx="12" cy="12" r="4.5"/>
+          <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41m14.14-14.14l-1.41 1.41"/>
+        </svg>
+        <svg class="theme-icon moon-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+      </button>
+<div class="nav-bell" onclick="window.location.href='alerts.html'">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
           <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" />
         </svg>
@@ -250,13 +272,19 @@
       </div>
     </header>
 
-    <div class="table-wrapper">
+    <div style="display: flex; gap: 16px; margin-bottom: 24px; border-bottom: 1px solid var(--border);">
+      <button id="tab-alerts" onclick="switchTab('alerts')" style="padding: 12px 16px; background: transparent; border: none; border-bottom: 2px solid var(--primary); color: var(--text); font-weight: 600; cursor: pointer; transition: all 0.2s;">Security Alerts</button>
+      <button id="tab-leaves" onclick="switchTab('leaves')" style="padding: 12px 16px; background: transparent; border: none; border-bottom: 2px solid transparent; color: var(--text-muted); font-weight: 500; cursor: pointer; transition: all 0.2s;">Leave Requests</button>
+    </div>
+
+    <!-- Security Alerts Table -->
+    <div id="section-alerts" class="table-wrapper">
       <table class="data-table">
         <thead>
           <tr>
             <th>Timestamp</th>
             <th>Type</th>
-            <th>Teacher</th>
+            <th>Faculty</th>
             <th>Description</th>
             <th>Action</th>
           </tr>
@@ -268,25 +296,203 @@
         </tbody>
       </table>
     </div>
+
+    <!-- Leave Requests Tab -->
+    <div id="section-leaves" style="display: none;">
+      
+      <h3 style="font-size: 16px; font-weight: 600; color: #ef4444; margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+        Emergency Leaves
+      </h3>
+      <div class="table-wrapper" style="margin-bottom: 32px;">
+        <table class="data-table" id="emergency-leaves-table">
+          <thead>
+            <tr>
+              <th>Applied At</th>
+              <th>Faculty</th>
+              <th>Type</th>
+              <th>Dates</th>
+              <th>Reason</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="emergency-leaves-tbody">
+            <tr><td colspan="6" style="text-align: center; padding: 30px; color: var(--text-muted);">Loading emergency leave requests...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 style="font-size: 16px; font-weight: 600; color: #3b82f6; margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+        Normal Leaves
+      </h3>
+      <div class="table-wrapper">
+        <table class="data-table" id="normal-leaves-table">
+          <thead>
+            <tr>
+              <th>Applied At</th>
+              <th>Faculty</th>
+              <th>Type</th>
+              <th>Dates</th>
+              <th>Reason</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="normal-leaves-tbody">
+            <tr><td colspan="6" style="text-align: center; padding: 30px; color: var(--text-muted);">Loading normal leave requests...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
   </main>
 
   <script src="js/api.js?v=1028"></script>
+  <script>
+    // Tab Switching
+    function switchTab(tabId) {
+      if (tabId === 'alerts') {
+        document.getElementById('tab-alerts').style.borderColor = 'var(--primary)';
+        document.getElementById('tab-alerts').style.color = 'var(--text)';
+        document.getElementById('tab-alerts').style.fontWeight = '600';
+        
+        document.getElementById('tab-leaves').style.borderColor = 'transparent';
+        document.getElementById('tab-leaves').style.color = 'var(--text-muted)';
+        document.getElementById('tab-leaves').style.fontWeight = '500';
+        
+        document.getElementById('section-alerts').style.display = 'block';
+        document.getElementById('section-leaves').style.display = 'none';
+        
+        loadAlerts();
+      } else {
+        document.getElementById('tab-leaves').style.borderColor = 'var(--primary)';
+        document.getElementById('tab-leaves').style.color = 'var(--text)';
+        document.getElementById('tab-leaves').style.fontWeight = '600';
+        
+        document.getElementById('tab-alerts').style.borderColor = 'transparent';
+        document.getElementById('tab-alerts').style.color = 'var(--text-muted)';
+        document.getElementById('tab-alerts').style.fontWeight = '500';
+        
+        document.getElementById('section-leaves').style.display = 'block';
+        document.getElementById('section-alerts').style.display = 'none';
+        
+        loadLeaves();
+      }
+    }
+
+    // Load Leave Requests
+    async function loadLeaves() {
+      const emergencyTbody = document.getElementById('emergency-leaves-tbody');
+      const normalTbody = document.getElementById('normal-leaves-tbody');
+      
+      emergencyTbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 30px; color: var(--text-muted);">Loading...</td></tr>';
+      normalTbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 30px; color: var(--text-muted);">Loading...</td></tr>';
+      
+      try {
+        const data = await api('/admin/leaves?status=pending');
+        if (!data) return;
+        
+        emergencyTbody.innerHTML = '';
+        normalTbody.innerHTML = '';
+        
+        const leaves = data.leaves || [];
+        const emergencyLeaves = leaves.filter(l => l.leave_type === 'emergency');
+        const normalLeaves = leaves.filter(l => l.leave_type === 'normal');
+
+        if (emergencyLeaves.length === 0) {
+          emergencyTbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 40px; color: var(--text-muted);">No pending emergency leave requests.</td></tr>';
+        }
+        
+        if (normalLeaves.length === 0) {
+          normalTbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 40px; color: var(--text-muted);">No pending normal leave requests.</td></tr>';
+        }
+        
+        function createLeaveRow(leave) {
+          const appliedDate = new Date(leave.applied_at).toLocaleString();
+          const start = new Date(leave.start_date).toLocaleDateString();
+          const end = new Date(leave.end_date).toLocaleDateString();
+          const dateStr = start === end ? start : `${start} to ${end}`;
+          
+          const typeLabel = leave.leave_type === 'emergency' 
+            ? '<span style="color:#ef4444; background:rgba(239,68,68,0.1); padding:2px 6px; border-radius:4px; font-size:11px; font-weight:600;">Emergency</span>'
+            : '<span style="color:#3b82f6; background:rgba(59,130,246,0.1); padding:2px 6px; border-radius:4px; font-size:11px; font-weight:600;">Normal</span>';
+            
+          const dayTypeLabel = leave.is_half_day 
+            ? '<span style="color:#f59e0b; background:rgba(245,158,11,0.1); padding:2px 6px; border-radius:4px; font-size:11px; font-weight:600; margin-left:4px;">Half Day</span>'
+            : '<span style="color:#10b981; background:rgba(16,185,129,0.1); padding:2px 6px; border-radius:4px; font-size:11px; font-weight:600; margin-left:4px;">Full Day</span>';
+            
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td><div class="timestamp-code">${appliedDate}</div></td>
+            <td>
+              <div style="font-weight:600; color:var(--text);">${leave.teacher_name}</div>
+              <div class="reg-id-code" style="margin-top:4px; display:inline-block;">${leave.teacher_reg_no}</div>
+              <div style="margin-top:6px; font-size:12px; color:var(--text-muted); display:flex; gap:12px;">
+                <span title="Approved leaves taken this month"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px; margin-right:4px;"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>${leave.leaves_this_month || 0} taken</span>
+                <span title="Current deduction percentage" style="${leave.current_cut_percent > 0 ? 'color:#ef4444' : ''}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px; margin-right:4px;"><line x1="19" y1="5" x2="5" y2="19"></line><circle cx="6.5" cy="6.5" r="2.5"></circle><circle cx="17.5" cy="17.5" r="2.5"></circle></svg>${leave.current_cut_percent || 0}% cut</span>
+              </div>
+            </td>
+            <td>${typeLabel}${dayTypeLabel}</td>
+            <td><div style="font-weight:500;">${dateStr}</div></td>
+            <td><div style="font-size:13px; color:var(--text-muted); max-width:200px; white-space:normal;">${leave.reason || '-'}</div></td>
+            <td>
+              <div class="alert-actions">
+                <button class="btn-resolve primary" onclick="updateLeaveStatus('${leave.id}', 'approved')">Approve</button>
+                <button class="btn-resolve danger" onclick="updateLeaveStatus('${leave.id}', 'rejected')">Reject</button>
+              </div>
+            </td>
+          `;
+          return tr;
+        }
+
+        emergencyLeaves.forEach(leave => {
+          emergencyTbody.appendChild(createLeaveRow(leave));
+        });
+        
+        normalLeaves.forEach(leave => {
+          normalTbody.appendChild(createLeaveRow(leave));
+        });
+        
+      } catch (err) {
+        emergencyTbody.innerHTML = `<tr><td colspan="6" style="text-align: center; padding: 30px; color: #ef4444;">Error: ${err.message}</td></tr>`;
+        normalTbody.innerHTML = `<tr><td colspan="6" style="text-align: center; padding: 30px; color: #ef4444;">Error: ${err.message}</td></tr>`;
+      }
+    }
+
+    async function updateLeaveStatus(id, status) {
+      const actionText = status === 'approved' ? 'approve' : 'reject';
+      const confirmed = await window.uiConfirm('Confirm Action', `Are you sure you want to ${actionText} this leave request?`);
+      if (!confirmed) return;
+      try {
+        const data = await api(`/admin/leaves/${id}`, 'PATCH', { status });
+        if (data) {
+          showToast(`Leave request ${status} successfully.`);
+          loadLeaves();
+          updateGlobalAlertBadge();
+        }
+      } catch (err) {
+        showToast('Error: ' + err.message, 'error');
+      }
+    }
+</script>
   <script src="js/app.js?v=1028"></script>
   <script>
     const alertIcons = {
+      info: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>',
       flagged_log: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><line x1="4" x2="4" y1="22" y2="15"></line></svg>',
       failed_log: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>',
       abandoned_checkin: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>',
       unusual_activity: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>',
-      spoof_detected: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><line x1="9" y1="9" x2="15" y2="15"></line><line x1="15" y1="9" x2="9" y2="15"></line></svg>'
+      spoof_detected: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><line x1="9" y1="9" x2="15" y2="15"></line><line x1="15" y1="9" x2="9" y2="15"></line></svg>',
+      security_alert: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>'
     };
 
     const alertStyles = {
       flagged_log: 'warning',
       failed_log: 'error',
-      abandoned_checkin: 'info',
+      abandoned_checkin: 'warning',
       unusual_activity: 'error',
-      spoof_detected: 'error'
+      spoof_detected: 'error',
+      security_alert: 'error'
     };
 
     async function loadAlerts() {
@@ -365,6 +571,13 @@
               View Logs
             </button>
           `;
+        } else if (a.type === 'security_alert') {
+          actions = `
+            <button class="btn-resolve secondary" onclick="resolveAlert('${a.type}', 'dismiss', '${a.id}', null, event)">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="pointer-events: none;"><polyline points="20 6 9 17 4 12"></polyline><polyline points="22 10 17 15 14 12"></polyline></svg>
+              Dismiss
+            </button>
+          `;
         }
 
         const iconStyle = alertStyles[a.type] || 'info';
@@ -387,18 +600,19 @@
           badgeHtml = '<span class="badge badge--error" style="font-size: 10px; font-weight: 700; padding: 4px 10px; border-radius: 12px; letter-spacing: 0.5px; border: 1px solid rgba(239, 68, 68, 0.25);">UNUSUAL ACTIVITY</span>';
         } else if (a.type === 'abandoned_checkin') {
           badgeHtml = '<span class="badge badge--neutral" style="font-size: 10px; font-weight: 700; padding: 4px 10px; border-radius: 12px; letter-spacing: 0.5px; border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(255,255,255,0.04);">ABANDONED</span>';
+        } else if (a.type === 'security_alert') {
+          badgeHtml = '<span class="badge badge--error" style="font-size: 10px; font-weight: 700; padding: 4px 10px; border-radius: 12px; letter-spacing: 0.5px; border: 1px solid rgba(239, 68, 68, 0.25);">SECURITY ALERT</span>';
         } else {
           badgeHtml = `<span class="badge badge--neutral" style="font-size: 10px; font-weight: 700; padding: 4px 10px; border-radius: 12px; letter-spacing: 0.5px;">${escHtml(a.type.replace('_', ' ').toUpperCase())}</span>`;
         }
 
         // 3. Fallback initials avatar
-        const name = a.teacher_name || 'Teacher';
+        const name = a.teacher_name || 'Faculty';
         const initial = name.charAt(0).toUpperCase();
-        const avatarSrc = a.profile_pic_url || (a.profile_pic ? (a.profile_pic.startsWith('data:') ? a.profile_pic : 'data:image/jpeg;base64,' + a.profile_pic) : null);
-        const avatarHtml = avatarSrc 
-          ? `<img src="${avatarSrc}" alt="${escHtml(name)}" style="width:36px; height:36px; border-radius:50%; object-fit:cover; background:var(--surface-2); border:1.5px solid rgba(192, 132, 252, 0.35);" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />` 
+        const avatarHtml = a.profile_pic 
+          ? `<img src="${a.profile_pic.startsWith('data:') ? a.profile_pic : 'data:image/jpeg;base64,' + a.profile_pic}" alt="${escHtml(name)}" style="width:36px; height:36px; border-radius:50%; object-fit:cover; background:var(--surface-2); border:1.5px solid rgba(192, 132, 252, 0.35);" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />` 
           : '';
-        const fallbackAvatarHtml = `<div class="avatar-fallback" style="display: ${avatarSrc ? 'none' : 'flex'}; width:36px; height:36px; border-radius:50%; background:linear-gradient(135deg, #c084fc 0%, #6366f1 100%); color:#fff; align-items:center; justify-content:center; font-weight:700; font-size:14px; border:1.5px solid rgba(192, 132, 252, 0.35); text-shadow: 0 1px 2px rgba(0,0,0,0.15);">${initial}</div>`;
+        const fallbackAvatarHtml = `<div class="avatar-fallback" style="display: ${a.profile_pic ? 'none' : 'flex'}; width:36px; height:36px; border-radius:50%; background:linear-gradient(135deg, #c084fc 0%, #6366f1 100%); color:#fff; align-items:center; justify-content:center; font-weight:700; font-size:14px; border:1.5px solid rgba(192, 132, 252, 0.35); text-shadow: 0 1px 2px rgba(0,0,0,0.15);">${initial}</div>`;
 
         // 4. Bordered Description Callout
         let borderLeftColor = '#3b82f6';
@@ -483,6 +697,7 @@
       if (data) {
         showToast(data.message || "Alert resolved");
         loadAlerts();
+        updateGlobalAlertBadge();
       } else {
         if (event && event.target) {
           event.target.disabled = false;

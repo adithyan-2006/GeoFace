@@ -4,7 +4,8 @@ import '../../core/theme/app_theme.dart';
 
 class CustomLoader extends StatefulWidget {
   final Color? color;
-  const CustomLoader({super.key, this.color});
+  final double scale;
+  const CustomLoader({super.key, this.color, this.scale = 1.0});
 
   @override
   State<CustomLoader> createState() => _CustomLoaderState();
@@ -56,7 +57,7 @@ class _CustomLoaderState extends State<CustomLoader> with SingleTickerProviderSt
             width: 3,
             height: height,
             decoration: BoxDecoration(
-              color: color.withOpacity(opacity),
+              color: color.withValues(alpha: opacity),
               borderRadius: BorderRadius.circular(10),
             ),
           ),
@@ -67,7 +68,7 @@ class _CustomLoaderState extends State<CustomLoader> with SingleTickerProviderSt
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    final row = Row(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -78,5 +79,13 @@ class _CustomLoaderState extends State<CustomLoader> with SingleTickerProviderSt
         _buildBar(20, 0.5),
       ],
     );
+
+    if (widget.scale != 1.0) {
+      return Transform.scale(
+        scale: widget.scale,
+        child: row,
+      );
+    }
+    return row;
   }
 }

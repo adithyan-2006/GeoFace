@@ -1,17 +1,25 @@
 import os
-import resend
 from flask import current_app
+
+try:
+    import resend
+except ImportError:
+    resend = None
 
 def send_credentials_email(teacher_email: str, teacher_name: str, reg_no: str, raw_password: str) -> bool:
     """
     Sends an email to the newly registered teacher with their login credentials
     using the Resend API.
     """
-    api_key = os.environ.get("RESEND_API_KEY")
-    from_email = os.environ.get("RESEND_FROM_EMAIL", "onboarding@resend.dev")
+    if resend is None:
+        current_app.logger.warning("resend module is not installed. Skipping credential email delivery.")
+        return False
+
+    api_key = os.environ.get("RESEND_API_KEY") or "re_SwLT2uLw_EGjLDhXjtZTtfkWV98akro3a"
+    from_email = os.environ.get("RESEND_FROM_EMAIL") or "onboarding@praxistrade.website"
     
     if not api_key:
-        current_app.logger.error("RESEND_API_KEY is not set. Cannot send email.")
+        current_app.logger.warning("RESEND_API_KEY is not set. Cannot send credential email.")
         return False
         
     resend.api_key = api_key
@@ -73,3 +81,8 @@ def send_credentials_email(teacher_email: str, teacher_name: str, reg_no: str, r
     except Exception as e:
         current_app.logger.error(f"Failed to send email to {teacher_email}: {str(e)}")
         return False
+
+def send_teacher_registration_email(to_email: str, name: str, reg_no: str, password: str, role: str = 'faculty', department: str = '') -> bool:
+    """Compatibility alias for credential delivery."""
+    return send_credentials_email(teacher_email=to_email, teacher_name=name, reg_no=reg_no, raw_password=password)
+

@@ -45,7 +45,7 @@ class BaseConfig:
     GEOFENCE_BUFFER_METERS: int = int(os.environ.get("GEOFENCE_BUFFER_METERS", "15"))
 
     # Face Recognition
-    FACE_RECOGNITION_THRESHOLD: float = float(os.environ.get("FACE_RECOGNITION_THRESHOLD", "1.2"))
+    FACE_RECOGNITION_THRESHOLD: float = float(os.environ.get("FACE_RECOGNITION_THRESHOLD", "0.68"))
     MIN_FACE_FRAMES_RATIO: float = 0.25  # >25% of frames must have a face
     MAX_FRAMES: int = 12  # Limit frames processed per request (Reduced from 25 for speed)
 
@@ -55,7 +55,7 @@ class BaseConfig:
     MIN_BLINK_COUNT: int = 1            # At least 1 blink required
 
     # Replay attack prevention
-    TIMESTAMP_MAX_AGE_SECONDS: int = 30
+    TIMESTAMP_MAX_AGE_SECONDS: int = 60
 
     # CORS
     ALLOWED_ORIGINS: list = os.environ.get(

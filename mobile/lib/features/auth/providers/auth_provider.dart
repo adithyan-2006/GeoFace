@@ -80,11 +80,14 @@ class AuthProvider extends ChangeNotifier {
       );
 
       _status = AuthStatus.authenticated;
+      _errorMessage = null;
       notifyListeners();
       return true;
     } else {
-      _errorMessage = response.errorMessage ?? 'Login failed';
       _status = AuthStatus.unauthenticated;
+      _token = null;
+      _currentUser = null;
+      _errorMessage = response.errorMessage ?? 'Invalid credentials. Please check your Registration Number and Password.';
       notifyListeners();
       return false;
     }

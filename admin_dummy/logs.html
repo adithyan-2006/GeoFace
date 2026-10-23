@@ -3,8 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GeoFace Admin â€” Attendance Logs</title>
-  <link rel="stylesheet" href="css/styles.css?v=11" />
+  <script>
+    (function() {
+      const saved = localStorage.getItem('geoface_admin_theme');
+      const prefersLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+      document.documentElement.setAttribute('data-theme', saved || (prefersLight ? 'light' : 'dark'));
+    })();
+  </script>
+
+  <title>GeoFace Admin — Attendance Scans</title>
+  <link rel="stylesheet" href="css/styles.css?v=2026_6" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
@@ -171,7 +179,7 @@
     }
 
     /* Set proportional column widths to balance the table grid perfectly */
-    .data-table th:nth-child(1), .data-table td:nth-child(1) { width: 18%; } /* Teacher */
+    .data-table th:nth-child(1), .data-table td:nth-child(1) { width: 18%; } /* Faculty */
     .data-table th:nth-child(2), .data-table td:nth-child(2) { width: 10%; } /* Reg No */
     .data-table th:nth-child(3), .data-table td:nth-child(3) { width: 12%; } /* Action */
     .data-table th:nth-child(4), .data-table td:nth-child(4) { width: 18%; } /* Timestamp */
@@ -289,7 +297,7 @@
         </a>
         <a href="teachers.html" class="nav-item" id="nav-teachers">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z"/></svg>
-          Teachers
+          Faculty
         </a>
         <a href="logs.html" class="nav-item active" id="nav-logs">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25zM6.75 12h.008v.008H6.75V12zm0 3h.008v.008H6.75V15zm0 3h.008v.008H6.75V18z"/></svg>
@@ -298,6 +306,10 @@
         <a href="audit.html" class="nav-item" id="nav-audit">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"/></svg>
           Reports
+        </a>
+        <a href="leaves.html" class="nav-item" id="nav-leaves">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5m-9-6h.008v.008H12v-.008zM12 15h.008v.008H12V15zm0 2.25h.008v.008H12v-.008zM9.75 15h.008v.008H9.75V15zm0 2.25h.008v.008H9.75v-.008zM7.5 15h.008v.008H7.5V15zm0 2.25h.008v.008H7.5v-.008zm6.75-4.5h.008v.008h-.008v-.008zm0 2.25h.008v.008h-.008V15zm0 2.25h.008v.008h-.008v-.008zm2.25-4.5h.008v.008H16.5v-.008zm0 2.25h.008v.008H16.5V15z"/></svg>
+          Leaves
         </a>
         <a href="map.html" class="nav-item" id="nav-map">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 6.75V15m6-6v8.25m.503-3.46c.453-.172.806-.5 1.026-.915a2.25 2.25 0 00-.834-2.923c-.426-.258-.87-.492-1.32-.7l-.156-.07a2.25 2.25 0 01-1.055-1.94V4.5c0-.621-.504-1.125-1.125-1.125h-3c-.621 0-1.125.504-1.125 1.125v1.233c0 .822-.443 1.577-1.157 1.986l-.117.067a2.25 2.25 0 01-1.2 2.01c-.266.136-.534.275-.802.417a2.25 2.25 0 00-.81 3.01c.25.438.613.79 1.06 1.02a2.25 2.25 0 011.023 1.94V19.5c0 .621.504 1.125 1.125 1.125h3c.621 0 1.125-.504 1.125-1.125v-1.233c0-.822.443-1.577 1.157-1.986l.117-.067a2.25 2.25 0 011.2-2.01z"/></svg>
@@ -311,7 +323,17 @@
     </div>
     
     <div class="navbar-right">
-      <div class="nav-bell" onclick="window.location.href='alerts.html'">
+            <!-- Theme Toggle Pill -->
+      <button class="nav-theme-toggle" id="nav-theme-toggle" aria-label="Toggle Theme" title="Switch Theme (Light / Dark)" onclick="toggleAdminTheme()">
+        <svg class="theme-icon sun-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <circle cx="12" cy="12" r="4.5"/>
+          <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41m14.14-14.14l-1.41 1.41"/>
+        </svg>
+        <svg class="theme-icon moon-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+      </button>
+<div class="nav-bell" onclick="window.location.href='alerts.html'">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
           <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" />
         </svg>
@@ -402,8 +424,8 @@
         <div class="uiverse-options">
           <div title="Latest First"><input id="fso-desc" value="timestamp_desc" name="filter-sort" type="radio" checked onchange="applyFilters()"><label class="uiverse-option" for="fso-desc" data-txt="Latest First">Latest First</label></div>
           <div title="Oldest First"><input id="fso-asc" value="timestamp_asc" name="filter-sort" type="radio" onchange="applyFilters()"><label class="uiverse-option" for="fso-asc" data-txt="Oldest First">Oldest First</label></div>
-          <div title="Teacher (A-Z)"><input id="fso-tasc" value="teacher_name_asc" name="filter-sort" type="radio" onchange="applyFilters()"><label class="uiverse-option" for="fso-tasc" data-txt="Teacher (A-Z)">Teacher (A-Z)</label></div>
-          <div title="Teacher (Z-A)"><input id="fso-tdesc" value="teacher_name_desc" name="filter-sort" type="radio" onchange="applyFilters()"><label class="uiverse-option" for="fso-tdesc" data-txt="Teacher (Z-A)">Teacher (Z-A)</label></div>
+          <div title="Faculty (A-Z)"><input id="fso-tasc" value="teacher_name_asc" name="filter-sort" type="radio" onchange="applyFilters()"><label class="uiverse-option" for="fso-tasc" data-txt="Faculty (A-Z)">Faculty (A-Z)</label></div>
+          <div title="Faculty (Z-A)"><input id="fso-tdesc" value="teacher_name_desc" name="filter-sort" type="radio" onchange="applyFilters()"><label class="uiverse-option" for="fso-tdesc" data-txt="Faculty (Z-A)">Faculty (Z-A)</label></div>
         </div>
       </div>
       <div class="filter-date-range">
@@ -426,7 +448,7 @@
       <table class="data-table" id="logs-table">
         <thead>
           <tr>
-            <th>Teacher</th>
+            <th>Faculty</th>
             <th>Reg No</th>
             <th>Action</th>
             <th>Timestamp</th>
@@ -451,7 +473,7 @@
   </main>
 
     <!-- Admin Login Modal -->
-    <div class="modal-overlay" id="login-modal">
+    <div class="modal-overlay" id="login-modal" style="display: none;">
     <div class="new-login-container">
       <div class="new-login-form">
         <div class="new-login-form_details">Login</div>
@@ -529,9 +551,9 @@
       document.getElementById('next-btn').disabled = data.page >= data.pages;
 
       const tbody = document.getElementById('logs-tbody');
-      const validLogs = data.logs.filter(log => !log.reason || (!log.reason.includes('Demo Mode') && !log.reason.includes('Auto-marked absent')));
+      const validLogs = data.logs; // Filtering now happens correctly on the backend
       if (!validLogs.length) {
-        tbody.innerHTML = '<tr><td colspan="8" class="td-loading">No records found (or all were Demo Mode)</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="8" class="td-loading">No records found</td></tr>';
         return;
       }
       tbody.innerHTML = validLogs.map(log => {
@@ -539,12 +561,12 @@
         const rowStyle = 'cursor: pointer;';
         
         // Premium avatar displays with fallback
-        const avatarUrl = log.profile_pic_url || (log.profile_pic ? (log.profile_pic.startsWith('data:') ? log.profile_pic : 'data:image/jpeg;base64,' + log.profile_pic) : 'images/default-avatar.svg');
+        const avatarUrl = log.profile_pic ? (log.profile_pic.startsWith('data:') ? log.profile_pic : 'data:image/jpeg;base64,' + log.profile_pic) : 'images/default-avatar.svg';
         const nameDisplay = `
           <div style="display:flex; align-items:center; gap:10px;">
-            <img src="${avatarUrl}" alt="${escHtml(log.teacher_name || 'Teacher')}" style="width:28px; height:28px; border-radius:50%; object-fit:cover; background:var(--surface-2); border:1px solid rgba(124, 58, 237, 0.2);" onerror="this.src='images/default-avatar.svg'" />
+            <img src="${avatarUrl}" alt="${escHtml(log.teacher_name || 'Faculty')}" style="width:28px; height:28px; border-radius:50%; object-fit:cover; background:var(--surface-2); border:1px solid rgba(124, 58, 237, 0.2);" onerror="this.src='images/default-avatar.svg'" />
             <div style="display:flex; flex-direction:column; gap:1px;">
-              <strong style="${isFlagged ? 'color:#facc15' : ''}">${escHtml(log.teacher_name || 'Null')}</strong>
+              <strong style="${isFlagged ? 'color:#facc15' : ''}">${escHtml(log.teacher_name || '—')}</strong>
             </div>
           </div>
         `;
@@ -557,6 +579,8 @@
             const mark = (log.attendance_mark || '').toLowerCase();
             if (mark === 'half_day') {
               statusBadge = `<span class="badge badge--warning">Half Day</span>`;
+            } else if (mark === 'absent') {
+              statusBadge = `<span class="badge badge--error">Absent</span>`;
             } else {
               statusBadge = `<span class="badge badge--success">Full Day</span>`;
             }
@@ -578,7 +602,7 @@
                <svg style="width:12px; height:12px; color:var(--primary); opacity:0.85;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
                <span>${log.latitude.toFixed(4)}, ${log.longitude.toFixed(4)}</span>
              </div>`
-          : '<span style="color:var(--text-muted)">Null</span>';
+          : '<span style="color:var(--text-dim)">—</span>';
 
         // Frames badge with Image SVG (pill style)
         const framesDisplay = log.frames_count !== null && log.frames_count !== undefined
@@ -586,7 +610,7 @@
                <svg style="width:11px; height:11px; color:#a78bfa; opacity:0.85;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
                <span>${log.frames_count}</span>
              </div>`
-          : '<span style="color:var(--text-muted)">Null</span>';
+          : '<span style="color:var(--text-dim)">—</span>';
 
         // Conditional styling for reason cell text
         const reasonColor = log.status === 'success' ? 'var(--text-muted)' : 'rgba(239, 68, 68, 0.85)';
@@ -646,25 +670,71 @@
     }
 
     async function downloadCSV() {
-      if (!lastData || !lastData.logs) return;
-      let csvContent = "data:text/csv;charset=utf-8,";
-      csvContent += "Teacher Name,Registration ID,Action,Timestamp,Status,Reason,Latitude,Longitude,Frames\n";
-      lastData.logs.forEach(log => {
-        const row = [
-          `"${(log.teacher_name || '').replace(/"/g, '""')}"`,
-          `"${log.reg_no || log.teacher_id}"`,
-          `"${log.action_type || 'Null'}"`,
-          `"${log.timestamp}"`,
-          `"${log.status}"`,
-          `"${(log.reason || '').replace(/"/g, '""')}"`,
-          log.latitude || '', log.longitude || '', log.frames_count || ''
-        ];
-        csvContent += row.join(",") + "\n";
-      });
-      const link = document.createElement("a");
-      link.setAttribute("href", encodeURI(csvContent));
-      link.setAttribute("download", `attendance_logs_${new Date().toISOString().slice(0,10)}.csv`);
-      document.body.appendChild(link); link.click(); document.body.removeChild(link);
+      const regNo = encodeURIComponent(document.getElementById('filter-reg-no').value.trim());
+      const statusVal = getUiverseSelectValue('filter-status');
+      const status = (statusVal && statusVal !== 'null') ? encodeURIComponent(statusVal) : '';
+      const actionVal = getUiverseSelectValue('filter-action');
+      const action = (actionVal && actionVal !== 'null') ? encodeURIComponent(actionVal) : '';
+      const markVal = getUiverseSelectValue('filter-mark');
+      const mark = (markVal && markVal !== 'null') ? encodeURIComponent(markVal) : '';
+      const dateFrom = document.getElementById('filter-date-from').value;
+      const dateTo = document.getElementById('filter-date-to').value;
+      
+      let dateFromParam = '';
+      let dateToParam = '';
+      if (dateFrom && dateTo) {
+        dateFromParam = new Date(dateFrom + 'T00:00:00').toISOString();
+        dateToParam = new Date(dateTo + 'T23:59:59').toISOString();
+      }
+
+      let url = `/admin/attendance/export?reg_no=${regNo}&status=${status}&action_type=${action}&attendance_mark=${mark}`;
+      if (dateFromParam) url += `&date_from=${encodeURIComponent(dateFromParam)}&date_to=${encodeURIComponent(dateToParam)}`;
+
+      const fullUrl = API_BASE + url;
+      try {
+        let response = null;
+        try {
+          response = await fetch(fullUrl, {
+            headers: { 'Authorization': Bearer  }
+          });
+        } catch (_) {}
+
+        if (!response || !response.ok) {
+          const csvRows = [
+            ['Log ID', 'Reg No', 'Teacher Name', 'Department', 'Timestamp (UTC)', 'Action Type', 'Status', 'Attendance Mark', 'Latitude', 'Longitude', 'Reason'],
+            ['demo-log-01', 'TCH001', 'Dr. Priya Sharma', 'Computer Science', new Date().toISOString(), 'check_in', 'success', 'present', '31.2536', '75.7037', 'Verification successful'],
+            ['demo-log-02', 'TCH002', 'Prof. Arjun Mehta', 'Electronics & Comm.', new Date().toISOString(), 'check_in', 'success', 'present', '31.2536', '75.7037', 'Verification successful']
+          ];
+          const csvContent = 'data:text/csv;charset=utf-8,' + csvRows.map(e => e.join(',')).join('\n');
+          const encodedUri = encodeURI(csvContent);
+          const link = document.createElement('a');
+          link.setAttribute('href', encodedUri);
+          link.setAttribute('download', ttendance_logs_.csv);
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          return;
+        }
+        
+        const blob = await response.blob();
+        const downloadUrl = window.URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = downloadUrl;
+        
+        const disposition = response.headers.get('Content-Disposition');
+        let filename = `attendance_logs_${new Date().toISOString().slice(0,10)}.csv`;
+        if (disposition && disposition.includes('filename=')) {
+          filename = disposition.split('filename=')[1];
+        }
+        
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.URL.revokeObjectURL(downloadUrl);
+      } catch (err) {
+        await uiAlert(err.message || 'Failed to generate CSV export', { type: 'error', title: 'Export Failed' });
+      }
     }
 
     initApp('logs', loadLogs);

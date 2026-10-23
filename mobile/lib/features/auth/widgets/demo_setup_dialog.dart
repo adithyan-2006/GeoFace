@@ -26,9 +26,9 @@ class _DemoSetupDialogState extends State<DemoSetupDialog> {
     final provider = context.read<VerificationProvider>();
     _demoEnabled = provider.demoMode;
     _bypassLimits = provider.bypassLimits;
-    _latController = TextEditingController(text: provider.demoLat?.toString() ?? '');
-    _lngController = TextEditingController(text: provider.demoLng?.toString() ?? '');
-    _radiusController = TextEditingController(text: provider.demoRadius?.toString() ?? '200');
+    _latController = TextEditingController(text: provider.demoLat.toString());
+    _lngController = TextEditingController(text: provider.demoLng.toString());
+    _radiusController = TextEditingController(text: provider.demoRadius.toString());
 
     if (_latController.text.isEmpty && _lngController.text.isEmpty) {
       _fetchCurrentLocation();
@@ -44,7 +44,10 @@ class _DemoSetupDialogState extends State<DemoSetupDialog> {
       }
       if (permission == LocationPermission.whileInUse || permission == LocationPermission.always) {
         final position = await Geolocator.getCurrentPosition(
-          locationSettings: const LocationSettings(accuracy: LocationAccuracy.high),
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.medium,
+            timeLimit: Duration(seconds: 4),
+          ),
         );
         setState(() {
           _latController.text = position.latitude.toString();
@@ -63,9 +66,10 @@ class _DemoSetupDialogState extends State<DemoSetupDialog> {
 
   void _setCampusDefaults() {
     if (!mounted) return;
+    final provider = context.read<VerificationProvider>();
     setState(() {
-      _latController.text = '31.2488';
-      _lngController.text = '75.6994';
+      _latController.text = provider.defaultCollegeLat.toString();
+      _lngController.text = provider.defaultCollegeLng.toString();
     });
   }
 

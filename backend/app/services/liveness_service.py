@@ -60,10 +60,11 @@ def get_crop(image: np.ndarray, bbox: List[float], scale: float = 2.7) -> Option
         logger.warning(f"Failed to crop face for liveness: {e}")
         return None
 
+
 def run_liveness_checks(
     images: List[Optional[np.ndarray]],
     bboxes: List[Optional[List[float]]],
-    threshold: float = 0.85
+    threshold: float = 0.75
 ) -> Tuple[bool, str]:
     """
     Run the passive liveness check on the provided frames using MiniFASNetV2.
@@ -87,28 +88,28 @@ def run_liveness_checks(
 
         try:
             # Preprocess the image for MiniFASNet
-            # Model expects 80x80 input
+            # Model expects 80x80 input in unnormalized [0, 255] float32
             resized = cv2.resize(crop, (80, 80))
-            
+
             # Convert HWC to CHW (Channel, Height, Width)
-            blob = np.transpose(resized, (2, 0, 1))
-            
+            blob = np.transpose(resized.astype(np.float32), (2, 0, 1))
+
             # Add batch dimension (1, 3, 80, 80)
-            blob = np.expand_dims(blob, axis=0).astype(np.float32)
+            blob = np.expand_dims(blob, axis=0)
 
             # Run inference
             input_name = onnx_session.get_inputs()[0].name
             out = onnx_session.run(None, {input_name: blob})
-            
+
             # Output is shape (1, 3)
             logits = out[0][0]
-            
+
             # Softmax to get probabilities
             exp_logits = np.exp(logits - np.max(logits))
             probs = exp_logits / np.sum(exp_logits)
-            
+
             # Class 1 is 'Real'
-            real_prob = probs[1]
+            real_prob = float(probs[1])
             real_scores.append(real_prob)
             valid_frames_tested += 1
 
@@ -128,7 +129,7 @@ def run_liveness_checks(
         valid_frames_tested, median_real_score, max(real_scores), min(real_scores)
     )
 
-    liveness_threshold = 0.80  # Stricter — was effectively max-based 0.85
+    liveness_threshold = threshold
     if median_real_score >= liveness_threshold:
         return True, "Liveness verified"
     else:

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
@@ -9,7 +11,8 @@ import '../../../shared/widgets/custom_loader.dart';
 import '../../../core/theme/app_theme.dart';
 
 class AttendanceStatsScreen extends StatefulWidget {
-  const AttendanceStatsScreen({super.key});
+  final VoidCallback? onBackToHome;
+  const AttendanceStatsScreen({super.key, this.onBackToHome});
 
   @override
   State<AttendanceStatsScreen> createState() => _AttendanceStatsScreenState();
@@ -36,7 +39,6 @@ class _AttendanceStatsScreenState extends State<AttendanceStatsScreen> {
         ? (stats != null ? stats['semester'] as Map<String, dynamic>? : null) 
         : (stats != null ? stats['monthly'] as Map<String, dynamic>? : null);
     final double attended = (currentData?['attended'] ?? 0).toDouble();
-    final double absent = (currentData?['absent'] ?? 0).toDouble();
     final double approvedFullLeaves = (currentData?['approved_full_leaves'] ?? 0).toDouble();
     final double approvedHalfLeaves = (currentData?['approved_half_leaves'] ?? 0).toDouble();
     final double unapprovedAbsences = (currentData?['unapproved_absences'] ?? 0).toDouble();
@@ -45,9 +47,6 @@ class _AttendanceStatsScreenState extends State<AttendanceStatsScreen> {
     final double effectiveAttended = attended + approvedFullLeaves + (approvedHalfLeaves * 0.5);
     final double totalUnapproved = unapprovedAbsences + (unapprovedHalfDays * 0.5);
     final double total = effectiveAttended + totalUnapproved;
-    
-    // Effective attended includes approved leaves
-    final double totalApprovedLeaves = approvedFullLeaves + (approvedHalfLeaves * 0.5);
     
     final Map<String, dynamic>? eventsData = stats != null ? stats['events'] as Map<String, dynamic>? : null;
     
@@ -63,24 +62,44 @@ class _AttendanceStatsScreenState extends State<AttendanceStatsScreen> {
         }).toList();
 
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: AppTheme.colors(context).bg,
       appBar: AppBar(
-        backgroundColor: Colors.black,
+        backgroundColor: Colors.transparent,
         elevation: 0,
+        systemOverlayStyle: Theme.of(context).brightness == Brightness.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 20),
-          onPressed: () => Navigator.pop(context),
+          icon: Container(
+            padding: const EdgeInsets.all(7),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: AppTheme.colors(context).surface,
+              border: Border.all(color: AppTheme.colors(context).border),
+            ),
+            child: Icon(Icons.arrow_back_ios_new_rounded, color: AppTheme.colors(context).textPrimary, size: 14),
+          ),
+          onPressed: () {
+            if (Navigator.canPop(context)) {
+              Navigator.pop(context);
+            } else if (widget.onBackToHome != null) {
+              widget.onBackToHome!();
+            }
+          },
         ),
-        title: const Text(
+        title: Text(
           'Attendance Insights',
-          style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+          style: GoogleFonts.inter(
+            color: AppTheme.colors(context).textPrimary,
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.3,
+          ),
         ),
         centerTitle: true,
       ),
-        body: isLoading && stats == null
-            ? const Center(child: CustomLoader(color: AppTheme.primary))
+      body: isLoading && stats == null
+          ? const Center(child: CustomLoader(color: AppTheme.primary))
           : SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -92,124 +111,279 @@ class _AttendanceStatsScreenState extends State<AttendanceStatsScreen> {
                     _buildEventsStats(eventsData),
                   ],
                   
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 24),
 
                   // 2. Range Toggle
                   _buildToggle(),
                   const SizedBox(height: 24),
 
-                  // 3. Attendance Log
-                  const Text(
-                    'Detailed Records',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                  // 3. Attendance Log Header
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'DETAILED ACTIVITY LOG',
+                        style: GoogleFonts.inter(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1.0,
+                          color: AppTheme.colors(context).textMuted,
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: AppTheme.colors(context).surface,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: AppTheme.colors(context).border),
+                        ),
+                        child: Text(
+                          '${logs.length} ${logs.length == 1 ? 'RECORD' : 'RECORDS'}',
+                          style: GoogleFonts.inter(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.colors(context).textSecondary,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
                   logs.isEmpty
                       ? _buildEmptyState()
                       : ListView.separated(
                           shrinkWrap: true,
                           physics: const NeverScrollableScrollPhysics(),
                           itemCount: logs.length,
-                          separatorBuilder: (_, __) => Divider(height: 24, color: Colors.white.withValues(alpha: 0.1)),
+                          separatorBuilder: (_, __) => const SizedBox(height: 10),
                           itemBuilder: (context, index) => _buildLogItem(logs[index]),
                         ),
+                  const SizedBox(height: 24),
                 ],
               ),
             ),
     );
   }
 
-    Widget _buildStatsHeader(double attended, double approvedFullLeaves, double approvedHalfLeaves, double totalUnapproved, double deductionPct, double effectiveAttended, double total) {
-    return Stack(
-      children: [
-        Container(
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: const Color(0xFF121212),
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+  Widget _buildStatsHeader(double attended, double approvedFullLeaves, double approvedHalfLeaves, double totalUnapproved, double deductionPct, double effectiveAttended, double total) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: AppTheme.colors(context).surface,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: AppTheme.colors(context).border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.35),
+            blurRadius: 20,
+            offset: const Offset(0, 6),
           ),
-          child: Column(
+        ],
+      ),
+      child: Column(
+        children: [
+          // Card Top Meta Row
+          Row(
             children: [
-              SizedBox(
-                height: 200,
-                child: Stack(
+              Expanded(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    PieChart(
-                      PieChartData(
-                        sectionsSpace: 4,
-                        centerSpaceRadius: 60,
-                        startDegreeOffset: -90,
-                        sections: [
-                          PieChartSectionData(
-                            color: const Color(0xFF7C3AED),
-                            value: attended == 0 ? 0.01 : attended,
-                            title: '',
-                            radius: 20,
-                          ),
-                          PieChartSectionData(
-                            color: const Color(0xFF00D1FF),
-                            value: (approvedFullLeaves + approvedHalfLeaves * 0.5) == 0 ? 0.01 : (approvedFullLeaves + approvedHalfLeaves * 0.5),
-                            title: '',
-                            radius: 20,
-                          ),
-                          PieChartSectionData(
-                            color: const Color(0xFFEF4444),
-                            value: totalUnapproved == 0 ? 0.01 : totalUnapproved,
-                            title: '',
-                            radius: 20,
-                          ),
-                        ],
+                    Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: AppTheme.primary.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(8),
                       ),
+                      child: const Icon(Icons.pie_chart_rounded, size: 14, color: AppTheme.primaryLight),
                     ),
-                    Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            '${effectiveAttended.toStringAsFixed(effectiveAttended == effectiveAttended.toInt() ? 0 : 1)} / ${total.toStringAsFixed(total == total.toInt() ? 0 : 1)}',
-                            style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold),
-                          ),
-                          const Text(
-                            'ATTENDED',
-                            style: TextStyle(color: Colors.white38, fontSize: 10, fontWeight: FontWeight.bold),
-                          ),
-                        ],
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        'ATTENDANCE RATIO',
+                        style: GoogleFonts.inter(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.8,
+                          color: AppTheme.colors(context).textMuted,
+                        ),
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 24),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  _buildStatInfo('Attended', attended.toStringAsFixed(attended == attended.toInt() ? 0 : 1), const Color(0xFF7C3AED)),
-                  _buildStatInfo('Full Leave', approvedFullLeaves.toStringAsFixed(approvedFullLeaves == approvedFullLeaves.toInt() ? 0 : 1), const Color(0xFF00D1FF)),
-                  _buildStatInfo('Half Leave', approvedHalfLeaves.toStringAsFixed(approvedHalfLeaves == approvedHalfLeaves.toInt() ? 0 : 1), const Color(0xFFF59E0B)),
-                  _buildStatInfo('Absent', totalUnapproved.toStringAsFixed(totalUnapproved == totalUnapproved.toInt() ? 0 : 1), const Color(0xFFEF4444)),
-                ],
-              ),
+              if (deductionPct > 0) ...[
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                  decoration: BoxDecoration(
+                    color: AppTheme.errorBg,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: AppTheme.error.withValues(alpha: 0.3)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.trending_down_rounded, size: 12, color: AppTheme.error),
+                      const SizedBox(width: 4),
+                      Text(
+                        '-${deductionPct.toStringAsFixed(1)}% SALARY',
+                        style: GoogleFonts.inter(
+                          color: AppTheme.error,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.3,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ],
           ),
-        ),
-        if (deductionPct > 0)
-          Positioned(
-            top: 16,
-            right: 16,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: Colors.red.withValues(alpha: 0.2),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                '-${deductionPct.toStringAsFixed(1)}% SALARY',
-                style: const TextStyle(color: Colors.redAccent, fontSize: 10, fontWeight: FontWeight.bold),
-              ),
+          const SizedBox(height: 20),
+
+          // Donut Chart
+          SizedBox(
+            height: 190,
+            child: Stack(
+              children: [
+                PieChart(
+                  PieChartData(
+                    sectionsSpace: 4,
+                    centerSpaceRadius: 62,
+                    startDegreeOffset: -90,
+                    sections: total == 0
+                        ? [
+                            PieChartSectionData(
+                              color: AppTheme.colors(context).surfaceElevated,
+                              value: 1,
+                              title: '',
+                              radius: 16,
+                            ),
+                          ]
+                        : [
+                            PieChartSectionData(
+                              color: AppTheme.primary,
+                              value: attended == 0 ? 0.01 : attended,
+                              title: '',
+                              radius: 16,
+                            ),
+                            PieChartSectionData(
+                              color: const Color(0xFF06B6D4),
+                              value: (approvedFullLeaves + approvedHalfLeaves * 0.5) == 0 ? 0.01 : (approvedFullLeaves + approvedHalfLeaves * 0.5),
+                              title: '',
+                              radius: 16,
+                            ),
+                            PieChartSectionData(
+                              color: AppTheme.error,
+                              value: totalUnapproved == 0 ? 0.01 : totalUnapproved,
+                              title: '',
+                              radius: 16,
+                            ),
+                          ],
+                  ),
+                ),
+                Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        '${effectiveAttended.toStringAsFixed(effectiveAttended == effectiveAttended.toInt() ? 0 : 1)} / ${total.toStringAsFixed(total == total.toInt() ? 0 : 1)}',
+                        style: GoogleFonts.inter(
+                          color: AppTheme.colors(context).textPrimary,
+                          fontSize: 26,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.5,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'ATTENDED DAYS',
+                        style: GoogleFonts.inter(
+                          color: AppTheme.colors(context).textMuted,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1.0,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
-      ],
+          const SizedBox(height: 20),
+
+          // Divider
+          Divider(height: 1, color: AppTheme.colors(context).border),
+          const SizedBox(height: 16),
+
+          // KPI 2x2 Grid
+          Row(
+            children: [
+              _buildStatTile('Attended', attended.toStringAsFixed(attended == attended.toInt() ? 0 : 1), AppTheme.primaryLight),
+              const SizedBox(width: 10),
+              _buildStatTile('Absent', totalUnapproved.toStringAsFixed(totalUnapproved == totalUnapproved.toInt() ? 0 : 1), AppTheme.error),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              _buildStatTile('Full Leave', approvedFullLeaves.toStringAsFixed(approvedFullLeaves == approvedFullLeaves.toInt() ? 0 : 1), const Color(0xFF06B6D4)),
+              const SizedBox(width: 10),
+              _buildStatTile('Half Leave', approvedHalfLeaves.toStringAsFixed(approvedHalfLeaves == approvedHalfLeaves.toInt() ? 0 : 1), AppTheme.warning),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStatTile(String label, String value, Color color) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
+        decoration: BoxDecoration(
+          color: AppTheme.colors(context).surfaceElevated,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppTheme.colors(context).border.withValues(alpha: 0.6)),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  label,
+                  style: GoogleFonts.inter(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.colors(context).textSecondary,
+                  ),
+                ),
+              ],
+            ),
+            Text(
+              value,
+              style: GoogleFonts.inter(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: AppTheme.colors(context).textPrimary,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -222,45 +396,70 @@ class _AttendanceStatsScreenState extends State<AttendanceStatsScreen> {
     final double deduction = (events['deduction_pct'] ?? 0).toDouble();
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: const Color(0xFF10B981).withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.3)),
+        color: AppTheme.colors(context).surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppTheme.success.withValues(alpha: 0.3)),
+        boxShadow: [
+          BoxShadow(
+            color: AppTheme.success.withValues(alpha: 0.05),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.event_available_rounded, color: Color(0xFF10B981), size: 20),
-              const SizedBox(width: 8),
-              const Text(
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: AppTheme.success.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(Icons.event_available_rounded, color: AppTheme.success, size: 16),
+              ),
+              const SizedBox(width: 10),
+              Text(
                 'Mandatory Events',
-                style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                style: GoogleFonts.inter(
+                  color: AppTheme.colors(context).textPrimary,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
               const Spacer(),
               if (deduction > 0)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
-                    color: Colors.red.withValues(alpha: 0.2),
+                    color: AppTheme.errorBg,
                     borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppTheme.error.withValues(alpha: 0.3)),
                   ),
                   child: Text(
                     '-${deduction.toStringAsFixed(1)}% PENALTY',
-                    style: const TextStyle(color: Colors.redAccent, fontSize: 10, fontWeight: FontWeight.bold),
+                    style: GoogleFonts.inter(
+                      color: AppTheme.error,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.4,
+                    ),
                   ),
                 ),
             ],
           ),
           const SizedBox(height: 16),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              _buildStatInfo('Total', total.toString(), Colors.white70),
-              _buildStatInfo('Attended', attended.toString(), const Color(0xFF10B981)),
-              _buildStatInfo('Missed', missed.toString(), Colors.redAccent),
+              _buildStatInfo('Total', total.toString(), AppTheme.colors(context).textSecondary),
+              const SizedBox(width: 8),
+              _buildStatInfo('Attended', attended.toString(), AppTheme.success),
+              const SizedBox(width: 8),
+              _buildStatInfo('Missed', missed.toString(), AppTheme.error),
             ],
           ),
         ],
@@ -269,22 +468,58 @@ class _AttendanceStatsScreenState extends State<AttendanceStatsScreen> {
   }
 
   Widget _buildStatInfo(String label, String value, Color color) {
-    return Column(
-      children: [
-        Text(label, style: TextStyle(color: color, fontSize: 13, fontWeight: FontWeight.w600)),
-        const SizedBox(height: 4),
-        Text(value, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-      ],
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+        decoration: BoxDecoration(
+          color: AppTheme.colors(context).surfaceElevated,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppTheme.colors(context).border.withValues(alpha: 0.6)),
+        ),
+        child: Column(
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  width: 6,
+                  height: 6,
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  label,
+                  style: GoogleFonts.inter(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.colors(context).textSecondary,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              value,
+              style: GoogleFonts.inter(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: AppTheme.colors(context).textPrimary,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
   Widget _buildToggle() {
     return Container(
-      height: 48,
+      height: 46,
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: const Color(0xFF121212),
-        borderRadius: BorderRadius.circular(12),
+        color: AppTheme.colors(context).surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppTheme.colors(context).border),
       ),
       child: Row(
         children: [
@@ -296,21 +531,33 @@ class _AttendanceStatsScreenState extends State<AttendanceStatsScreen> {
   }
 
   Widget _buildToggleButton(String label, bool isSelected, VoidCallback onTap) {
+    final colors = AppTheme.colors(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return GestureDetector(
       onTap: onTap,
+      behavior: HitTestBehavior.opaque,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF7C3AED).withValues(alpha: 0.15) : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
-          border: isSelected ? Border.all(color: const Color(0xFF7C3AED).withValues(alpha: 0.5)) : null,
+          color: isSelected ? (isDark ? AppTheme.surfaceLight : colors.surfaceElevated) : Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+          border: isSelected ? Border.all(color: colors.border) : null,
+          boxShadow: isSelected
+              ? [
+                  BoxShadow(
+                    color: isDark ? Colors.black.withValues(alpha: 0.25) : colors.cardShadow.first.color,
+                    blurRadius: 4,
+                    offset: const Offset(0, 2),
+                  )
+                ]
+              : null,
         ),
         child: Text(
           label,
-          style: TextStyle(
-            color: isSelected ? const Color(0xFF7C3AED) : Colors.white38,
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+          style: GoogleFonts.inter(
+            color: isSelected ? (isDark ? colors.textPrimary : colors.primary) : colors.textMuted,
+            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
             fontSize: 13,
           ),
         ),
@@ -321,52 +568,102 @@ class _AttendanceStatsScreenState extends State<AttendanceStatsScreen> {
   Widget _buildLogItem(AttendanceLogModel log) {
     final dateStr = DateFormat('dd MMM, yyyy').format(log.timestamp);
     final isSuccess = log.isSuccess;
-    final isAbsent = log.attendanceMark == 'absent';
-    final isHalfDay = log.attendanceMark == 'half_day';
+    final isAbsent = log.isAbsent;
+    final isHalfDay = log.isHalfDay;
+    final isLeave = log.isLeave;
     
     String statusLabel = log.statusDisplay;
-    Color statusColor = const Color(0xFF10B981);
+    Color statusColor = AppTheme.success;
+    Color statusBg = AppTheme.successBg;
+    IconData statusIcon = Icons.check_circle_rounded;
     
     if (isAbsent) {
-      statusColor = const Color(0xFFEF4444);
+      statusColor = AppTheme.error;
+      statusBg = AppTheme.errorBg;
+      statusIcon = Icons.cancel_rounded;
+    } else if (isLeave) {
+      statusColor = AppTheme.primary;
+      statusBg = AppTheme.primary.withValues(alpha: 0.12);
+      statusIcon = Icons.event_note_rounded;
     } else if (isHalfDay) {
-      statusColor = const Color(0xFFF59E0B); // Orange/Amber
+      statusColor = AppTheme.warning;
+      statusBg = AppTheme.warningBg;
+      statusIcon = Icons.timelapse_rounded;
     } else if (!isSuccess) {
-      statusColor = const Color(0xFFEF4444);
+      statusColor = AppTheme.error;
+      statusBg = AppTheme.errorBg;
+      statusIcon = Icons.error_rounded;
     }
 
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: Colors.white.withValues(alpha: 0.05))),
+        color: AppTheme.colors(context).surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppTheme.colors(context).border),
       ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          // Left: Date & Time
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                dateStr,
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 14),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                isAbsent ? 'No scan record' : DateFormat('hh:mm a').format(log.timestamp),
-                style: const TextStyle(color: Colors.white38, fontSize: 11),
-              ),
-            ],
+          // Icon
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: statusBg,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(statusIcon, color: statusColor, size: 18),
           ),
-          
-          // Right: Standardized Status (Text only)
-          Text(
-            statusLabel.toUpperCase(),
-            style: TextStyle(
-              color: statusColor,
-              fontWeight: FontWeight.w900,
-              fontSize: 11,
-              letterSpacing: 0.8,
+          const SizedBox(width: 12),
+
+          // Date & Time
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  dateStr,
+                  style: GoogleFonts.inter(
+                    color: AppTheme.colors(context).textPrimary,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Row(
+                  children: [
+                    Icon(Icons.access_time_rounded, size: 11, color: AppTheme.colors(context).textMuted),
+                    const SizedBox(width: 4),
+                    Text(
+                      isAbsent ? 'No scan record' : DateFormat('hh:mm a').format(log.timestamp),
+                      style: GoogleFonts.inter(
+                        color: AppTheme.colors(context).textMuted,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+
+          // Status Badge
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+            decoration: BoxDecoration(
+              color: statusBg,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: statusColor.withValues(alpha: 0.25)),
+            ),
+            child: Text(
+              statusLabel.toUpperCase(),
+              style: GoogleFonts.inter(
+                color: statusColor,
+                fontWeight: FontWeight.w800,
+                fontSize: 10,
+                letterSpacing: 0.6,
+              ),
             ),
           ),
         ],
@@ -376,13 +673,40 @@ class _AttendanceStatsScreenState extends State<AttendanceStatsScreen> {
 
   Widget _buildEmptyState() {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 40),
+      padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 20),
+      decoration: BoxDecoration(
+        color: AppTheme.colors(context).surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppTheme.colors(context).border),
+      ),
       alignment: Alignment.center,
       child: Column(
         children: [
-          Icon(Icons.history_toggle_off_rounded, color: Colors.white.withValues(alpha: 0.1), size: 64),
-          const SizedBox(height: 16),
-          const Text('No records found for this period', style: TextStyle(color: Colors.white38, fontSize: 14)),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: AppTheme.colors(context).surfaceElevated,
+            ),
+            child: Icon(Icons.history_toggle_off_rounded, color: AppTheme.colors(context).textMuted, size: 36),
+          ),
+          const SizedBox(height: 14),
+          Text(
+            'No Records Found',
+            style: GoogleFonts.inter(
+              color: AppTheme.colors(context).textPrimary,
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'There are no verified scans for this duration.',
+            style: GoogleFonts.inter(
+              color: AppTheme.colors(context).textMuted,
+              fontSize: 12,
+            ),
+          ),
         ],
       ),
     );

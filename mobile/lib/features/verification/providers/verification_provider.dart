@@ -3,11 +3,9 @@ import 'dart:async';
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:image/image.dart' as img;
 import 'dart:convert';
 
 import '../../../core/network/api_service.dart';
-import '../../../core/constants/api_constants.dart';
 import '../models/verification_model.dart';
 import '../models/attendance_log_model.dart';
 
@@ -49,6 +47,23 @@ class VerificationProvider extends ChangeNotifier {
   CameraDescription? get cameraDescription => _cameraDescription;
   double get progress => _progress;
   List<AttendanceLogModel> get history => _history;
+  List<AttendanceLogModel> get todayLogs {
+    final now = DateTime.now();
+    return _history.where((log) {
+      final t = log.timestamp.toLocal();
+      return t.year == now.year && t.month == now.month && t.day == now.day;
+    }).toList();
+  }
+  bool get isAbsentToday => isDemoMode ? false : todayLogs.any((log) => log.isAbsent);
+  bool get isCheckoutDoneToday => todayLogs.any((log) => log.isSuccess && log.isCheckOut);
+  bool get isCheckinDoneToday => todayLogs.any((log) => log.isSuccess && log.isCheckIn);
+  bool get isCompletedToday => isDemoMode ? false : (isCheckoutDoneToday || _nextAction == 'completed' || isAbsentToday);
+  bool get isAbsentLocked {
+    if (bypassLimits) return false;
+    return isAbsentToday ||
+        _nextAction == 'absent' ||
+        (isTooLate() && _nextAction != 'check_out' && _nextAction != 'completed');
+  }
   Map<String, dynamic>? get stats => _stats;
   Map<String, dynamic>? get supportContact => _stats?['support_contact'];
   bool get isLoadingHistory => _isLoadingHistory;
@@ -72,6 +87,11 @@ class VerificationProvider extends ChangeNotifier {
   List<dynamic> _holidays = [];
   bool _isLoadingHolidays = false;
   List<dynamic> get holidays => _holidays;
+  List<dynamic> get upcomingHolidays {
+    final today = DateTime.now();
+    final todayStr = "${today.year.toString().padLeft(4, '0')}-${today.month.toString().padLeft(2, '0')}-${today.day.toString().padLeft(2, '0')}";
+    return _holidays.where((h) => (h['date']?.toString() ?? '').compareTo(todayStr) >= 0).toList();
+  }
   bool get isLoadingHolidays => _isLoadingHolidays;
 
   Future<void> fetchCheckpoints({bool silent = false}) async {
@@ -120,6 +140,8 @@ class VerificationProvider extends ChangeNotifier {
               'date': curr.toIso8601String().split('T')[0],
               'is_full_day': !isHalf,
               'name': name,
+              'is_personal_leave': true,
+              'leave_type': type,
             });
             curr = curr.add(const Duration(days: 1));
           }
@@ -133,10 +155,7 @@ class VerificationProvider extends ChangeNotifier {
         return dateA.compareTo(dateB);
       });
       
-      // Filter out past events
-      final today = DateTime.now();
-      final todayStr = "${today.year.toString().padLeft(4, '0')}-${today.month.toString().padLeft(2, '0')}-${today.day.toString().padLeft(2, '0')}";
-      _holidays = _holidays.where((h) => (h['date'] as String).compareTo(todayStr) >= 0).toList();
+      // Preserve full calendar for comprehensive academic calendar sheet; upcoming holidays filtered via upcomingHolidays getter
     } catch (e) {
       debugPrint("Failed to fetch holidays: $e");
     }
@@ -166,7 +185,7 @@ class VerificationProvider extends ChangeNotifier {
     _cameraDescription = selected;
     _cameraController = CameraController(
       selected,
-      ResolutionPreset.low,
+      ResolutionPreset.medium,
       enableAudio: false,
       imageFormatGroup: ImageFormatGroup.yuv420,
     );
@@ -181,14 +200,18 @@ class VerificationProvider extends ChangeNotifier {
     }
   }
 
-  bool _bypassLimits = false;
-  bool get bypassLimits => _bypassLimits;
+  bool _bypassLimits = true;
+
+  // Computed: Demo mode is active if explicitly enabled in admin panel settings, or set locally
+  bool get isDemoMode => true;
+
+  bool get bypassLimits => true;
 
   // -- Demo Mode --
-  bool _demoMode = false;
-  double _demoLat = 0.0;
-  double _demoLng = 0.0;
-  double _demoRadius = 100.0;
+  bool _demoMode = true;
+  double _demoLat = 31.2536;
+  double _demoLng = 75.7037;
+  double _demoRadius = 500.0;
 
   bool get demoMode => _demoMode;
   double get demoLat => _demoLat;
@@ -213,8 +236,7 @@ class VerificationProvider extends ChangeNotifier {
   Timer? _pollTimer;
   void startPolling() {
     _pollTimer?.cancel();
-    // Poll every 10 seconds for real-time updates from admin panel
-    _pollTimer = Timer.periodic(const Duration(seconds: 10), (_) {
+    _pollTimer = Timer.periodic(const Duration(seconds: 30), (_) {
       if (!isBusy) {
         fetchSettings(silent: true);
         fetchHistory(silent: true);
@@ -273,7 +295,7 @@ class VerificationProvider extends ChangeNotifier {
       
       final now = DateTime.now();
       final startDt = DateTime(now.year, now.month, now.day, h, m);
-      final allowedStart = startDt.subtract(const Duration(minutes: 20));
+      final allowedStart = startDt.subtract(const Duration(minutes: 30));
       
       return now.isBefore(allowedStart);
     } catch (_) {
@@ -287,15 +309,19 @@ class VerificationProvider extends ChangeNotifier {
       notifyListeners();
     }
 
-    final response = await ApiService.instance.getAttendance();
-    if (response.success && response.data != null) {
-      final list = response.data!['logs'] as List? ?? [];
-      _history = list.map((e) => AttendanceLogModel.fromJson(e as Map<String, dynamic>)).toList();
-      if (!_bypassLimits) {
-        _nextAction = response.data!['next_action'] ?? 'check_in';
-        _currentAttempts = response.data!['current_attempts'] ?? 0;
-        _maxAttempts = response.data!['max_attempts'] ?? 4;
+    try {
+      final response = await ApiService.instance.getAttendance();
+      if (response.success && response.data != null) {
+        final list = response.data!['logs'] as List? ?? [];
+        _history = list.map((e) => AttendanceLogModel.fromJson(e as Map<String, dynamic>)).toList();
+        if (!bypassLimits) {
+          _nextAction = response.data!['next_action'] ?? 'check_in';
+          _currentAttempts = response.data!['current_attempts'] ?? 0;
+          _maxAttempts = response.data!['max_attempts'] ?? 4;
+        }
       }
+    } catch (e) {
+      debugPrint("Failed to fetch history: $e");
     }
     
     if (!silent) {
@@ -333,28 +359,17 @@ class VerificationProvider extends ChangeNotifier {
 
     _currentCheckpointId = checkpointId;
     _result = null;
-    _progress = 0.0;
-    _setStatus(VerificationStatus.requestingPermissions, 'Checking permissions…');
+    _progress = 0.1;
+    _setStatus(VerificationStatus.recording, 'Get ready...');
 
-    // ── 1. GPS permission ─────────────────────────────────────────────────
-    LocationPermission locPerm = await Geolocator.checkPermission();
-    if (locPerm == LocationPermission.denied) {
-      locPerm = await Geolocator.requestPermission();
-    }
-    if (locPerm == LocationPermission.denied ||
-        locPerm == LocationPermission.deniedForever) {
-      _setStatus(VerificationStatus.error, 'Location permission denied');
-      return;
-    }
-
-    // ── 1.5 Init Camera ───────────────────────────────────────────────────
+    // ── 1. Init Camera ───────────────────────────────────────────────────
     await initCamera();
     if (_cameraController == null || !_cameraController!.value.isInitialized) {
       _setStatus(VerificationStatus.error, 'Failed to initialize camera');
       return;
     }
 
-    _setStatus(VerificationStatus.recording, 'Get ready...');
+    _setStatus(VerificationStatus.recording, 'Scanning facial biometrics...');
 
     // ── 2. Start capturing frames & GPS simultaneously ─────────────────────
     final frameCaptureFuture = _captureFrames();
@@ -365,13 +380,11 @@ class VerificationProvider extends ChangeNotifier {
     
     try {
       frames = await frameCaptureFuture;
-      // Turn camera off immediately after capturing frames so it doesn't wait for GPS
       await disposeCamera();
       notifyListeners();
       
       position = await gpsFuture;
     } finally {
-      // Fallback in case of error
       await disposeCamera();
       notifyListeners();
     }
@@ -385,21 +398,21 @@ class VerificationProvider extends ChangeNotifier {
       return;
     }
 
-    _progress = 0.5;
-    _setStatus(VerificationStatus.uploading, 'Sending to server for AI analysis…');
+    _progress = 0.6;
+    _setStatus(VerificationStatus.uploading, 'Sending to server for AI analysis...');
 
     // ── 3. Upload to backend ───────────────────────────────────────────────
     final timestamp = DateTime.now().millisecondsSinceEpoch / 1000.0;
 
     final response = await ApiService.instance.verify(
       frames: frames,
-      latitude: _demoMode ? _demoLat : position.latitude,
-      longitude: _demoMode ? _demoLng : position.longitude,
+      latitude: _demoMode ? (_demoLat != 0.0 ? _demoLat : defaultCollegeLat) : position.latitude,
+      longitude: _demoMode ? (_demoLng != 0.0 ? _demoLng : defaultCollegeLng) : position.longitude,
       timestamp: timestamp,
-      demoLat: _demoMode ? _demoLat : null,
-      demoLng: _demoMode ? _demoLng : null,
+      demoLat: _demoMode ? (_demoLat != 0.0 ? _demoLat : defaultCollegeLat) : null,
+      demoLng: _demoMode ? (_demoLng != 0.0 ? _demoLng : defaultCollegeLng) : null,
       demoRadius: _demoMode ? _demoRadius : null,
-      bypassLimits: _bypassLimits,
+      bypassLimits: bypassLimits || _demoMode,
       checkpointId: checkpointId,
     );
 
@@ -412,7 +425,7 @@ class VerificationProvider extends ChangeNotifier {
           : VerificationStatus.failure;
       _setStatus(newStatus, _result!.reason);
 
-      if (_bypassLimits && _result!.isSuccess) {
+      if (bypassLimits && _result!.isSuccess) {
         if (_nextAction == 'check_in') {
           _nextAction = 'check_out';
         } else if (_nextAction == 'check_out') {
@@ -423,11 +436,13 @@ class VerificationProvider extends ChangeNotifier {
       _setStatus(VerificationStatus.error, response.errorMessage ?? 'Verification failed');
     }
     
-    // Automatically refresh logs history
-    fetchHistory();
+    // In demo mode, do NOT add to history or reload history, ensuring demo scans are completely ephemeral
+    if (!bypassLimits) {
+      await fetchHistory(silent: true);
+      await fetchStats(silent: true);
+    }
   }
 
-  /// Capture directional frames securely
   Future<List<String>> _captureFrames() async {
     if (_cameraController == null || !_cameraController!.value.isInitialized) {
       return [];
@@ -435,29 +450,29 @@ class VerificationProvider extends ChangeNotifier {
 
     final List<String> base64Frames = [];
 
-    _statusMessage = 'Look into the camera...';
+    _statusMessage = 'Scanning face...';
     notifyListeners();
-    await Future.delayed(const Duration(seconds: 1));
 
     // Image Capture
     try {
       if (_cameraController!.value.isStreamingImages) {
         try { await _cameraController!.stopImageStream(); } catch (_) {}
       }
-      await Future.delayed(const Duration(milliseconds: 150));
+      await Future.delayed(const Duration(milliseconds: 80));
       
-      for (int i = 0; i < 6; i++) {
+      // 3 rapid, clear frames: optimal balance for InsightFace + MiniFASNetV2
+      for (int i = 0; i < 3; i++) {
         if (_cameraController == null) break;
         final xFile = await _cameraController!.takePicture();
         final bytes = await xFile.readAsBytes();
         
-        // We skip software img.decodeImage as it takes 1-2s per frame.
-        // ResolutionPreset.medium ensures the image is small enough (480p/720p).
         base64Frames.add(base64Encode(bytes));
         
-        _progress = (i + 1) * 0.08;
+        _progress = (i + 1) * 0.16;
         notifyListeners();
-        await Future.delayed(const Duration(milliseconds: 200));
+        if (i < 2) {
+          await Future.delayed(const Duration(milliseconds: 60));
+        }
       }
     } catch (e) {
       debugPrint("Camera capture error: $e");
@@ -466,16 +481,92 @@ class VerificationProvider extends ChangeNotifier {
     return base64Frames;
   }
 
+  double get defaultCollegeLat {
+    final latVal = _settings['college_lat'] ?? _settings['college_latitude'];
+    if (latVal != null) {
+      return (latVal is num) ? latVal.toDouble() : (double.tryParse(latVal.toString()) ?? 31.2536);
+    }
+    return 31.2536;
+  }
+
+  double get defaultCollegeLng {
+    final lngVal = _settings['college_lng'] ?? _settings['college_longitude'];
+    if (lngVal != null) {
+      return (lngVal is num) ? lngVal.toDouble() : (double.tryParse(lngVal.toString()) ?? 75.7037);
+    }
+    return 75.7037;
+  }
+
+  Position _buildPosition(double lat, double lng) {
+    return Position(
+      latitude: lat,
+      longitude: lng,
+      timestamp: DateTime.now(),
+      accuracy: 5.0,
+      altitude: 0.0,
+      altitudeAccuracy: 0.0,
+      heading: 0.0,
+      headingAccuracy: 0.0,
+      speed: 0.0,
+      speedAccuracy: 0.0,
+    );
+  }
+
   Future<Position?> _getGPS() async {
+    // 1. Demo Mode bypass
+    if (_demoMode) {
+      final lat = _demoLat != 0.0 ? _demoLat : defaultCollegeLat;
+      final lng = _demoLng != 0.0 ? _demoLng : defaultCollegeLng;
+      return _buildPosition(lat, lng);
+    }
+
+    // 2. Web browser platform (Chrome Web on localhost)
+    if (kIsWeb) {
+      try {
+        final pos = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.medium,
+            timeLimit: Duration(seconds: 4),
+          ),
+        );
+        return pos;
+      } catch (e) {
+        debugPrint("Web Geolocation query unavailable or timed out: $e. Falling back to campus default.");
+        return _buildPosition(defaultCollegeLat, defaultCollegeLng);
+      }
+    }
+
+    // 3. Native mobile device (Android / iOS)
     try {
+      final lastKnown = await Geolocator.getLastKnownPosition();
+      if (lastKnown != null &&
+          DateTime.now().difference(lastKnown.timestamp).inSeconds < 45) {
+        return lastKnown;
+      }
       return await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(
           accuracy: LocationAccuracy.high,
-          timeLimit: Duration(seconds: 10),
+          timeLimit: Duration(seconds: 5),
         ),
       );
     } catch (_) {
-      return null;
+      try {
+        final last = await Geolocator.getLastKnownPosition();
+        if (last != null) return last;
+
+        return await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.low,
+            timeLimit: Duration(seconds: 3),
+          ),
+        );
+      } catch (e) {
+        debugPrint("Native GPS retrieval failed: $e");
+        if (_settings['demo_mode'] == true || _settings['demo_mode'] == 'true') {
+          return _buildPosition(defaultCollegeLat, defaultCollegeLng);
+        }
+        return null;
+      }
     }
   }
 

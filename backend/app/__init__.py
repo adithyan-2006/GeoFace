@@ -60,6 +60,22 @@ def create_app(config_name: str = "production") -> Flask:
     app.register_blueprint(admin_bp, url_prefix="/admin")
     app.register_blueprint(checkpoints_bp, url_prefix="/")
 
+    # Security Headers & Anti-Caching Guardrails
+    from flask import request
+    @app.after_request
+    def set_security_headers(response):
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "SAMEORIGIN"
+        response.headers["X-XSS-Protection"] = "1; mode=block"
+        if request.path.startswith(("/admin", "/verify", "/login", "/me", "/leaves", "/checkpoints")):
+            response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+            response.headers["Pragma"] = "no-cache"
+        return response
+
+    @app.errorhandler(500)
+    def internal_server_error(e):
+        return {"error": "Internal server error. Please contact the administrator."}, 500
+
 
     # Initialize background scheduler
     if not app.config.get("TESTING") and not app.debug:

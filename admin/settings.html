@@ -3,9 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script>
+    (function() {
+      const saved = localStorage.getItem('geoface_admin_theme');
+      const prefersLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+      document.documentElement.setAttribute('data-theme', saved || (prefersLight ? 'light' : 'dark'));
+    })();
+  </script>
+
   <title>GeoFace Admin — Settings</title>
   <meta name="description" content="GeoFace Settings - Configure time-based attendance and limits." />
-  <link rel="stylesheet" href="css/styles.css?v=1028" />
+  <link rel="stylesheet" href="css/styles.css?v=2026_6" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -102,7 +110,17 @@
     </div>
     
     <div class="navbar-right">
-      <div class="nav-bell" onclick="window.location.href='alerts.html'">
+            <!-- Theme Toggle Pill -->
+      <button class="nav-theme-toggle" id="nav-theme-toggle" aria-label="Toggle Theme" title="Switch Theme (Light / Dark)" onclick="toggleAdminTheme()">
+        <svg class="theme-icon sun-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <circle cx="12" cy="12" r="4.5"/>
+          <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41m14.14-14.14l-1.41 1.41"/>
+        </svg>
+        <svg class="theme-icon moon-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+      </button>
+<div class="nav-bell" onclick="window.location.href='alerts.html'">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
           <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" />
         </svg>
@@ -134,225 +152,315 @@
 
   <!-- ── Main Content ───────────────────────────────────────────────── -->
   <main class="main-content">
-    <header class="page-header" style="margin-bottom: 28px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
-      <div>
-        <h1 class="page-title" style="font-size: 24px; font-weight: 700; background: linear-gradient(135deg, #c084fc 0%, #6366f1 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin: 0;">System Configuration</h1>
-        <p style="font-size: 13px; color: var(--text-muted); margin-top: 4px; margin-bottom: 0;">Manage operational thresholds, facial verification strictness, shift timings, and server settings.</p>
-      </div>
-      <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
-        <div class="header-actions" style="margin: 0; display: flex; gap: 8px; align-items: center;">
-          <div id="demo-mode-container" style="display:flex; align-items:center; gap:8px; margin-right: 12px; background: rgba(124, 58, 237, 0.1); padding: 4px 12px; border-radius: 8px; border: 1px solid rgba(124, 58, 237, 0.3);">
-            <span style="display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #7c3aed; box-shadow: 0 0 6px #7c3aed;"></span>
-            <span style="font-size: 13px; font-weight: 600; color: #a78bfa;">Demo Mode</span>
-            <label class="uiverse-switch" style="transform: scale(0.8); margin: 0; display: flex; align-items: center;">
+    <div class="settings-container">
+      <header class="page-header" style="margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+        <div>
+          <h1 class="page-title">System Configuration</h1>
+          <p class="page-subtitle">Manage operational thresholds, facial verification strictness, shift timings, and server settings.</p>
+        </div>
+        <div class="header-actions" style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+          <div id="demo-mode-container" class="demo-mode-chip">
+            <span class="demo-mode-dot"></span>
+            <span class="demo-mode-label">Demo Mode</span>
+            <label class="uiverse-switch">
               <input type="checkbox" id="set-demo-mode" />
               <span class="uiverse-slider"></span>
             </label>
           </div>
-          <button id="btn-reset-all-devices" onclick="resetAllDeviceLocks()" style="
-            display:inline-flex; align-items:center; gap:8px;
-            padding:8px 16px; border-radius:8px; font-size:13px; font-weight:600;
-            background:transparent; color:var(--warning,#f59e0b);
-            border:1px solid var(--warning,#f59e0b); cursor:pointer;
-            transition:background 0.2s, color 0.2s;
-          " onmouseover="this.style.background='rgba(245,158,11,0.12)'" onmouseout="this.style.background='transparent'">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <button id="btn-reset-all-devices" class="btn-outline-warning" onclick="resetAllDeviceLocks()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
               <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
             </svg>
-            Reset All Device Locks
+            Reset Device Locks
           </button>
-          <button class="btn-primary" id="btn-save-settings" onclick="saveSettings()" style="margin: 0;">
+          <button class="btn-primary" id="btn-save-settings" onclick="saveSettings()">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
             Save Changes
           </button>
         </div>
-      </div>
-    </header>
+      </header>
 
-    <div id="settings-wrapper" class="settings-wrapper">
-      <!-- Lock Overlay -->
-      <div id="settings-lock-overlay" style="display:none; position:absolute; inset:-12px; z-index:10; flex-direction:column; align-items:center; justify-content:flex-start; background:rgba(15, 15, 15, 0.4); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); border-radius: var(--radius-md);">
-        <div style="background:var(--surface); padding:24px 32px; border-radius:12px; border:1px solid var(--border); box-shadow:0 8px 32px rgba(0,0,0,0.5); text-align:center; position:sticky; top:50vh; transform:translateY(-50%); margin-left:120px;">
-          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--purple)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:16px;"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
-          <h2 style="font-size:18px; font-weight:600; margin-bottom:8px;">Access Restricted</h2>
-          <p style="color:var(--text-muted); font-size:14px; margin:0;">Only Head Admins can view and modify system settings.</p>
-        </div>
-      </div>
-
-      <div class="settings-grid" id="settings-grid">
-      
-        
-
-        <!-- Attendance Time Rules -->
-        <div class="card" style="padding: 24px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md);">
-          <h2 style="font-size: 16px; font-weight: 600; margin-bottom: 4px;">Attendance Time Rules</h2>
-          <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 16px;">Faculty can check in 30 min before class start. Final mark is decided at checkout.</p>
-          
-          <div class="form-group">
-            <label>Class Start Time <span class="info-icon" data-tip="Official start time of the class. Check-in window opens 30 min before this.">i</span></label>
-            <input type="time" id="set-class-start" class="form-control" />
-          </div>
-
-          <div class="form-group">
-            <label>Class End Time <span class="info-icon" data-tip="Checking out at or after this time = on-time checkout. Before this = early checkout.">i</span></label>
-            <input type="time" id="set-class-end" class="form-control" />
-          </div>
-
-          <div class="form-group">
-            <label>Late Check-in Cutoff <span class="info-icon" data-tip="Faculty who check in before this time are 'early' (full day possible). After this time = 'late' (half day max).">i</span></label>
-            <input type="time" id="set-halfday-limit" class="form-control" />
-          </div>
-
-          <div class="form-group">
-            <label>Absent Limit Time <span class="info-icon" data-tip="Scanning after this time is blocked and marked Absent.">i</span></label>
-            <input type="time" id="set-absent-limit" class="form-control" />
+      <div id="settings-wrapper" class="settings-wrapper">
+        <!-- Lock Overlay -->
+        <div id="settings-lock-overlay" style="display:none; position:absolute; inset:-12px; z-index:10; flex-direction:column; align-items:center; justify-content:flex-start; background:rgba(15, 15, 15, 0.5); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-radius: var(--radius);">
+          <div style="background:var(--surface); padding:24px 32px; border-radius:12px; border:1px solid var(--border); box-shadow:0 8px 32px rgba(0,0,0,0.5); text-align:center; position:sticky; top:50vh; transform:translateY(-50%);">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:16px;"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+            <h2 style="font-size:18px; font-weight:600; margin-bottom:8px;">Access Restricted</h2>
+            <p style="color:var(--text-muted); font-size:14px; margin:0;">Only Head Admins can view and modify system settings.</p>
           </div>
         </div>
 
-
-        <!-- Verification Limits -->
-        <div class="card" style="padding: 24px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md);">
-          <h2 style="font-size: 16px; font-weight: 600; margin-bottom: 16px;">Verification Limits</h2>
-          <div class="form-group">
-            <label>Max Check-In Attempts <span class="info-icon" data-tip="Failed scans before marking absent.">i</span></label>
-            <input type="number" id="set-max-checkin" class="form-control" min="1" max="100" />
-          </div>
-          <div class="form-group">
-            <label>Max Check-Out Attempts <span class="info-icon" data-tip="Failed scans before prompting support.">i</span></label>
-            <input type="number" id="set-max-checkout" class="form-control" min="1" max="100" />
-          </div>
-          <div class="form-group">
-            <label>Admin TOTP Duration (Seconds) <span class="info-icon" data-tip="Lifespan of the TOTP code for teacher password resets.">i</span></label>
-            <input type="number" id="set-totp-duration" class="form-control" min="30" max="3600" />
-          </div>
-        </div>
-
-        <!-- Salary Deduction Config -->
-        <div class="card" style="padding: 24px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md);">
-          <h2 style="font-size: 16px; font-weight: 600; margin-bottom: 16px;">Leave & Salary Deduction</h2>
-          <div class="form-group">
-            <label>Full-Day Absence Deduction (%) <span class="info-icon" data-tip="Percentage of salary deducted for 1 unapproved full day absence.">i</span></label>
-            <input type="number" id="set-full-deduction" class="form-control" step="0.1" min="0" max="100" />
-          </div>
-          <div class="form-group">
-            <label>Half-Day Absence Deduction (%) <span class="info-icon" data-tip="Percentage of salary deducted for 1 unapproved half day absence.">i</span></label>
-            <input type="number" id="set-half-deduction" class="form-control" step="0.1" min="0" max="100" />
-          </div>
-          <div class="form-group">
-            <label>Emergency Leave Deduction (%) <span class="info-icon" data-tip="Percentage of salary deducted for 1 emergency leave.">i</span></label>
-            <input type="number" id="set-emergency-deduction" class="form-control" step="0.1" min="0" max="100" />
-          </div>
-          <div class="form-group">
-            <label>Event Checkpoint Miss Deduction (%) <span class="info-icon" data-tip="Percentage of salary deducted for missing a mandatory event checkpoint.">i</span></label>
-            <input type="number" id="set-checkpoint-miss-deduction" class="form-control" step="0.1" min="0" max="100" />
-          </div>
-          <div class="form-group">
-            <label>Emergency Leave Monthly Limit <span class="info-icon" data-tip="Maximum number of emergency leaves allowed per month.">i</span></label>
-            <input type="number" id="set-emergency-limit" class="form-control" min="0" max="10" />
-          </div>
-        </div>
-
-
-        <!-- Semester Period -->
-        <div class="card" style="padding: 24px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md);">
-          <h2 style="font-size: 16px; font-weight: 600; margin-bottom: 16px;">Semester Period</h2>
-          <div class="form-group">
-            <label>Semester Start Date <span class="info-icon" data-tip="First day of the current semester.">i</span></label>
-            <input type="date" id="set-semester-start" class="form-control" />
-          </div>
-          <div class="form-group">
-            <label>Semester End Date <span class="info-icon" data-tip="Last day of the current semester.">i</span></label>
-            <input type="date" id="set-semester-end" class="form-control" />
-          </div>
-        </div>
-
-        <!-- Support Contact -->
-        <div class="card" style="padding: 24px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md);">
-          <h2 style="font-size: 16px; font-weight: 600; margin-bottom: 16px;">Support Contact</h2>
-          <div class="form-group">
-            <label>Support Email <span class="info-icon" data-tip="Shown to teachers on failed verification.">i</span></label>
-            <input type="email" id="set-support-email" class="form-control" placeholder="admin@college.edu" />
-          </div>
-          <div class="form-group">
-            <label>Support Phone <span class="info-icon" data-tip="Phone shown on failed verification.">i</span></label>
-            <input type="text" id="set-support-phone" class="form-control" placeholder="+91 98765 43210" />
-          </div>
-        </div>
-
-
-            <!-- Attendance Geofence Mode Toggle -->
-      <div class="card" style="padding: 24px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md);">
-        <h2 style="font-size: 16px; font-weight: 600; margin-bottom: 8px;">Attendance Geofence Mode</h2>
-        <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 20px; line-height: 1.4;">
-          Select the active geofencing mode for the campus. This determines where teachers are allowed to check in and check out.
-        </p>
-
-        <div style="display: flex; flex-direction: column; gap: 8px;">
-          <label style="display: block; cursor: pointer; margin-bottom: 8px;">
-            <input type="radio" name="geofence_mode" value="1" id="mode-1" style="display: none;" onchange="onModeChange()">
-            <div class="mode-toggle-btn" style="padding: 16px; text-align: center; border-radius: 12px; font-size: 15px; font-weight: 600; transition: all 0.2s; background: var(--surface-2); border: 1px solid var(--border);">
-              <div style="color: var(--text); margin-bottom: 4px;">Global Campus</div>
-              <div style="font-size: 12px; color: var(--text-muted); font-weight: 400;">Single Polygon — Faculty can check-in anywhere inside the main campus boundary</div>
+        <div class="settings-grid" id="settings-grid">
+          <!-- Card 1: Attendance Time Rules -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+              </div>
+              <div>
+                <h2 class="card-title">Attendance Timing</h2>
+                <p class="card-subtitle">Class schedule & shift check-in cutoffs</p>
+              </div>
             </div>
-          </label>
-          <label style="display: block; cursor: pointer;">
-            <input type="radio" name="geofence_mode" value="2" id="mode-2" style="display: none;" onchange="onModeChange()">
-            <div class="mode-toggle-btn" style="padding: 16px; text-align: center; border-radius: 12px; font-size: 15px; font-weight: 600; transition: all 0.2s; background: var(--surface-2); border: 1px solid var(--border);">
-              <div style="color: var(--text); margin-bottom: 4px;">Department Blocks</div>
-              <div style="font-size: 12px; color: var(--text-muted); font-weight: 400;">Check-in requires being inside the faculty's department sub-polygon; check-out allows anywhere on campus</div>
+            
+            <div class="form-row">
+              <div class="form-group">
+                <label>Class Start <span class="info-icon" data-tip="Official start time. Check-in opens 30 min before this."><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg></span></label>
+                <input type="time" id="set-class-start" class="form-control" />
+              </div>
+              <div class="form-group">
+                <label>Class End <span class="info-icon" data-tip="Checkout on/after this time = on-time. Earlier = early departure."><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg></span></label>
+                <input type="time" id="set-class-end" class="form-control" />
+              </div>
             </div>
-          </label>
-        </div>
 
-        <!-- Warning banner shown when selected mode has no geometry configured -->
-        <div id="mode-geometry-warning" style="display:none; margin-top:14px; padding:12px 16px; background:rgba(234,179,8,0.12); border:1px solid rgba(234,179,8,0.4); border-radius:8px; font-size:13px; color:#ca8a04; line-height:1.5;">
-          ⚠️ <strong id="mode-warning-title"></strong><br>
-          <span id="mode-warning-body"></span>
-          Go to the <a href="map.html" style="color:#ca8a04; font-weight:600; text-decoration:underline;">Map page</a> to draw the required geometry before saving.
-        </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Late Cutoff <span class="info-icon" data-tip="Check-ins after this time are marked late (half day max)."><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg></span></label>
+                <input type="time" id="set-halfday-limit" class="form-control" />
+              </div>
+              <div class="form-group">
+                <label>Absent Cutoff <span class="info-icon" data-tip="Scanning past this time is blocked and marked Absent."><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg></span></label>
+                <input type="time" id="set-absent-limit" class="form-control" />
+              </div>
+            </div>
 
-        <style>
-          input[name="geofence_mode"]:checked + .mode-toggle-btn {
-            background: var(--primary) !important;
-            border-color: var(--primary) !important;
-            box-shadow: 0 4px 12px rgba(124, 58, 237, 0.3);
-          }
-          input[name="geofence_mode"]:checked + .mode-toggle-btn div {
-            color: white !important;
-          }
-          .mode-toggle-btn:hover {
-            border-color: rgba(124, 58, 237, 0.5) !important;
-          }
-        </style>
-      </div>
-
-<!-- Holiday Manager Calendar -->
-      <div class="card settings-span-3" style="padding: 24px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md);">
-        <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom: 24px; flex-wrap:wrap; gap:16px;">
-          <div>
-            <h2 style="font-size: 18px; font-weight: 700; margin-bottom: 4px; color:var(--text);">Holiday Calendar</h2>
-            <p style="font-size:13px; color:var(--text-muted); margin:0;">Click any day to toggle it as a public holiday. Auto-absent marking skips these dates.</p>
+            <div class="card-footer-tip">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 14 14"></polyline></svg>
+              Faculty scan window opens 30 min before Class Start
+            </div>
           </div>
-          
-          <!-- Year Controller -->
-          <div style="display:flex; items-center; background:var(--surface-2); border:1px solid var(--border); border-radius:20px; overflow:hidden;">
-            <button onclick="changeHolidayYear(-1)" style="padding:6px 12px; background:transparent; border:none; color:var(--text-secondary); cursor:pointer; font-weight:bold;">&lt;</button>
-            <div id="holiday-year-display" style="padding:6px 16px; font-size:14px; font-family:monospace; font-weight:700; color:var(--text); border-left:1px solid var(--border); border-right:1px solid var(--border);">2026</div>
-            <button onclick="changeHolidayYear(1)" style="padding:6px 12px; background:transparent; border:none; color:var(--text-secondary); cursor:pointer; font-weight:bold;">&gt;</button>
+
+          <!-- Card 2: Verification Limits -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-icon card-icon--blue">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+              </div>
+              <div>
+                <h2 class="card-title">Verification Limits</h2>
+                <p class="card-subtitle">Biometric threshold & TOTP lifespan</p>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label>Max In Scans <span class="info-icon" data-tip="Failed scans before marking absent."><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg></span></label>
+                <input type="number" id="set-max-checkin" class="form-control" min="1" max="100" />
+              </div>
+              <div class="form-group">
+                <label>Max Out Scans <span class="info-icon" data-tip="Failed scans before prompting support."><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg></span></label>
+                <input type="number" id="set-max-checkout" class="form-control" min="1" max="100" />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>Admin TOTP Lifespan (Seconds) <span class="info-icon" data-tip="Lifespan of the TOTP code for teacher password resets."><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg></span></label>
+              <input type="number" id="set-totp-duration" class="form-control" min="30" max="3600" />
+            </div>
+
+            <div class="card-footer-tip">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+              Exceeding scan limits marks absent or requests admin aid
+            </div>
+          </div>
+
+          <!-- Card 3: Semester Period -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-icon card-icon--amber">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+              </div>
+              <div>
+                <h2 class="card-title">Semester Period</h2>
+                <p class="card-subtitle">Active academic term date range</p>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label>Term Start <span class="info-icon" data-tip="First day of active semester."><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg></span></label>
+                <input type="date" id="set-semester-start" class="form-control" />
+              </div>
+              <div class="form-group">
+                <label>Term End <span class="info-icon" data-tip="Last day of active semester."><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg></span></label>
+                <input type="date" id="set-semester-end" class="form-control" />
+              </div>
+            </div>
+
+            <div style="background: rgba(245, 158, 11, 0.05); border: 1px solid rgba(245, 158, 11, 0.16); border-radius: 8px; padding: 10px 12px; margin-top: 4px;">
+              <div style="font-size: 11px; font-weight: 600; color: #fbbf24; margin-bottom: 2px;">Term Filtering</div>
+              <div style="font-size: 11px; color: var(--text-muted); line-height: 1.3;">Attendance summaries and leave calculations are scoped to this term.</div>
+            </div>
+
+            <div class="card-footer-tip">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6l4 2"></path></svg>
+              Drives audit metrics & export ranges
+            </div>
+          </div>
+
+          <!-- Card 4: Attendance Geofence Mode -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon></svg>
+              </div>
+              <div>
+                <h2 class="card-title">Geofence Policy</h2>
+                <p class="card-subtitle">Campus boundary check-in validation mode</p>
+              </div>
+            </div>
+
+            <div class="geofence-modes-container">
+              <label class="geofence-mode-option">
+                <input type="radio" name="geofence_mode" value="1" id="mode-1" onchange="onModeChange()">
+                <div class="mode-card-content">
+                  <div class="mode-card-top">
+                    <span class="mode-radio-circle"></span>
+                    <span class="mode-name">Global Campus</span>
+                    <span class="badge badge--primary">Standard</span>
+                  </div>
+                  <p class="mode-desc">Single boundary. Check-in permitted anywhere on campus.</p>
+                </div>
+              </label>
+
+              <label class="geofence-mode-option">
+                <input type="radio" name="geofence_mode" value="2" id="mode-2" onchange="onModeChange()">
+                <div class="mode-card-content">
+                  <div class="mode-card-top">
+                    <span class="mode-radio-circle"></span>
+                    <span class="mode-name">Department Blocks</span>
+                    <span class="badge badge--warning">Strict</span>
+                  </div>
+                  <p class="mode-desc">Check-in requires physical presence in assigned department.</p>
+                </div>
+              </label>
+            </div>
+
+            <!-- Warning banner shown when selected mode has no geometry configured -->
+            <div id="mode-geometry-warning" style="display:none; margin-top:12px; padding:10px 12px; background:rgba(234,179,8,0.08); border:1px solid rgba(234,179,8,0.3); border-radius:8px; font-size:11px; color:#facc15; line-height:1.4;">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px; margin-right:4px;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><strong id="mode-warning-title"></strong>
+              <span id="mode-warning-body"></span>
+              <a href="map.html" style="color:#fde047; font-weight:600; text-decoration:underline;">Map page</a>
+            </div>
+
+            <div class="card-footer-tip">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+              Sub-polygons are mapped on the interactive campus map
+            </div>
+          </div>
+
+          <!-- Card 5: Leave & Salary Deduction -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-icon card-icon--rose">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+              </div>
+              <div>
+                <h2 class="card-title">Salary Deductions</h2>
+                <p class="card-subtitle">Automated pay penalties for violations</p>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label>Full-Day (%) <span class="info-icon" data-tip="Percentage of salary deducted for 1 unapproved full day absence."><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg></span></label>
+                <input type="number" id="set-full-deduction" class="form-control" step="0.1" min="0" max="100" />
+              </div>
+              <div class="form-group">
+                <label>Half-Day (%) <span class="info-icon" data-tip="Percentage of salary deducted for 1 unapproved half day absence."><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg></span></label>
+                <input type="number" id="set-half-deduction" class="form-control" step="0.1" min="0" max="100" />
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label>Emergency (%) <span class="info-icon" data-tip="Percentage of salary deducted for 1 emergency leave."><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg></span></label>
+                <input type="number" id="set-emergency-deduction" class="form-control" step="0.1" min="0" max="100" />
+              </div>
+              <div class="form-group">
+                <label>Event Miss (%) <span class="info-icon" data-tip="Percentage deducted for missing a mandatory checkpoint."><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg></span></label>
+                <input type="number" id="set-checkpoint-miss-deduction" class="form-control" step="0.1" min="0" max="100" />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>Emergency Monthly Cap <span class="info-icon" data-tip="Max allowed emergency leaves per month."><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg></span></label>
+              <input type="number" id="set-emergency-limit" class="form-control" min="0" max="10" />
+            </div>
+
+            <div class="card-footer-tip">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+              Applied to monthly payroll summary deductions
+            </div>
+          </div>
+
+          <!-- Card 6: Support Contact -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-icon card-icon--cyan">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
+              </div>
+              <div>
+                <h2 class="card-title">Support Contact</h2>
+                <p class="card-subtitle">Emergency helpdesk lines for faculty</p>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>Support Email <span class="info-icon" data-tip="Displayed on mobile app upon scan failure."><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg></span></label>
+              <input type="email" id="set-support-email" class="form-control" placeholder="admin@college.edu" />
+            </div>
+
+            <div class="form-group">
+              <label>Support Phone <span class="info-icon" data-tip="Phone displayed on mobile app upon scan failure."><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg></span></label>
+              <input type="text" id="set-support-phone" class="form-control" placeholder="+91 98765 43210" />
+            </div>
+
+            <div style="background: rgba(6, 182, 212, 0.05); border: 1px solid rgba(6, 182, 212, 0.16); border-radius: 8px; padding: 10px 12px; margin-top: 4px;">
+              <div style="font-size: 11px; font-weight: 600; color: #22d3ee; margin-bottom: 2px;">Faculty Error Prompts</div>
+              <div style="font-size: 11px; color: var(--text-muted); line-height: 1.3;">These details appear directly in the teacher mobile application.</div>
+            </div>
+
+            <div class="card-footer-tip">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
+              Rendered on teacher mobile app lockout screens
+            </div>
+          </div>
+
+          <!-- Card 7: Holiday Calendar (Span 3) -->
+          <div class="card settings-span-3">
+            <div class="card-header" style="justify-content: space-between; align-items: center; margin-bottom: 20px;">
+              <div style="display: flex; align-items: center; gap: 14px;">
+                <div class="card-icon card-icon--emerald">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                </div>
+                <div>
+                  <h2 class="card-title">Academic & Holiday Calendar</h2>
+                  <p class="card-subtitle">Click any day to register or remove a public holiday. Automated absent triggers skip holidays.</p>
+                </div>
+              </div>
+
+              <!-- Year Controller -->
+              <div style="display:flex; align-items:center; background:rgba(255, 255, 255, 0.03); border:1px solid var(--border); border-radius:var(--radius-sm); overflow:hidden;">
+                <button onclick="changeHolidayYear(-1)" style="padding:6px 12px; background:transparent; border:none; color:var(--text-secondary); cursor:pointer; font-weight:bold; transition: background 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.06)'" onmouseout="this.style.background='transparent'">&lt;</button>
+                <div id="holiday-year-display" style="padding:6px 16px; font-size:13px; font-family:ui-monospace, monospace; font-weight:700; color:var(--text); border-left:1px solid var(--border); border-right:1px solid var(--border);">2026</div>
+                <button onclick="changeHolidayYear(1)" style="padding:6px 12px; background:transparent; border:none; color:var(--text-secondary); cursor:pointer; font-weight:bold; transition: background 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.06)'" onmouseout="this.style.background='transparent'">&gt;</button>
+              </div>
+            </div>
+
+            <div id="holiday-calendar-grid" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px;">
+              <!-- Months will be injected here via JS -->
+            </div>
           </div>
         </div>
-
-        <div id="holiday-calendar-grid" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px;">
-          <!-- Months will be injected here via JS -->
-        </div>
       </div>
-
-    </div>
     </div>
   </main>
 
-  <script src="js/api.js?v=1028"></script>
-  <script src="js/app.js?v=1028"></script>
+  <script src="js/api.js?v=2026"></script>
+  <script src="js/app.js?v=2026"></script>
   <script>
     initApp('settings', loadSettings);
 
@@ -537,124 +645,6 @@
       btn.textContent = 'Save Changes';
       btn.disabled = false;
     }
-
-    // ── Per-Faculty Leave Management ─────────────────────────────────────────
-
-    let foundFaculty = null;
-    let currentSettings = null;
-
-    async function searchTeacherForLeave() {
-      const regNo = document.getElementById('leave-reg-no').value.trim();
-      const errEl = document.getElementById('leave-error');
-      errEl.style.display = 'none';
-
-      if (!regNo) {
-        errEl.textContent = 'Please enter a Registration Number.';
-        errEl.style.display = 'block'; return;
-      }
-
-      const data = await api(`/admin/teachers/search?reg_no=${encodeURIComponent(regNo)}`);
-      if (!data || data.error) {
-        errEl.textContent = data?.error || 'Faculty not found.';
-        errEl.style.display = 'block';
-        document.getElementById('leave-teacher-card').style.display = 'none';
-        return;
-      }
-
-      foundFaculty = data;
-      document.getElementById('leave-teacher-name').textContent = data.full_name;
-      document.getElementById('leave-teacher-dept').textContent = data.department || '—';
-      document.getElementById('leave-teacher-reg').textContent = data.reg_no;
-
-      // Fetch global settings to compute effective quota
-      currentSettings = await api('/admin/settings');
-      const globalFull = currentSettings?.monthly_allotted_leaves ?? 0;
-      const globalHalf = currentSettings?.monthly_allotted_half_leaves ?? 0;
-      const extraFull = data.extra_monthly_leaves ?? 0;
-      const extraHalf = data.extra_half_monthly_leaves ?? 0;
-
-      document.getElementById('leave-current-full').textContent = globalFull + extraFull;
-      document.getElementById('leave-current-half').textContent = globalHalf + extraHalf;
-      document.getElementById('leave-extra-full').textContent = `${extraFull} extra`;
-      document.getElementById('leave-extra-half').textContent = `${extraHalf} extra`;
-      document.getElementById('leave-teacher-card').style.display = 'block';
-    }
-
-    async function applyTeacherLeave() {
-      if (!foundTeacher) return;
-      const leaveType = getUiverseSelectValue('leave-type');
-      const quotaType = getUiverseSelectValue('leave-quota-type');
-      const actionType = getUiverseSelectValue('leave-action');
-      let count = parseInt(document.getElementById('leave-new-count').value);
-      const adminPassword = document.getElementById('leave-admin-password').value;
-      const errEl = document.getElementById('leave-error');
-      errEl.style.display = 'none';
-
-      if (isNaN(count)) {
-        errEl.textContent = 'Please enter a valid leave count.';
-        errEl.style.display = 'block'; return;
-      }
-      if (!adminPassword) {
-        errEl.textContent = 'Your admin password is required to apply leaves.';
-        errEl.style.display = 'block'; return;
-      }
-      
-      let globalBase = 0;
-      if (currentSettings) {
-          if (leaveType === 'half' && quotaType === 'monthly') {
-              globalBase = currentSettings.monthly_allotted_half_leaves || 0;
-          } else if (leaveType === 'full' && quotaType === 'monthly') {
-              globalBase = currentSettings.monthly_allotted_leaves || 0;
-          }
-      }
-
-      if (actionType === 'add') {
-          let base = 0;
-          if (leaveType === 'half') {
-              base = quotaType === 'monthly' ? (foundTeacher.extra_half_monthly_leaves || 0) : (foundTeacher.extra_half_leaves || 0);
-          } else {
-              base = quotaType === 'monthly' ? (foundTeacher.extra_monthly_leaves || 0) : (foundTeacher.extra_leaves || 0);
-          }
-          count = base + count;
-      } else if (actionType === 'set') {
-          // count is the INTENDED TOTAL. We must subtract globalBase to get the required EXTRA amount.
-          count = count - globalBase;
-      }
-
-      // Prevent the TOTAL leaves from being negative, not just the extra leaves.
-      // Extra leaves CAN be negative to reduce a faculty's quota below the global default!
-      if (globalBase + count < 0) {
-          count = -globalBase; 
-      }
-
-      const btn = document.getElementById('btn-apply-leave');
-      btn.textContent = 'Applying...';
-      btn.disabled = true;
-
-      const payload = { leave_type: leaveType, quota_type: quotaType, admin_password: adminPassword };
-      if (leaveType === 'half') payload.extra_half_leaves = count;
-      else payload.extra_leaves = count;
-
-      const res = await api(`/admin/teachers/${foundTeacher.teacher_id}/leaves`, 'PATCH', payload);
-      
-      btn.textContent = 'Apply Extra Leaves';
-      btn.disabled = false;
-
-      if (res) {
-        showToast(`Leaves updated for ${foundTeacher.full_name}`);
-        document.getElementById('leave-new-count').value = '';
-        document.getElementById('leave-admin-password').value = '';
-        // Refresh the displayed data
-        searchTeacherForLeave();
-      }
-    }
-
-    function clearTeacherResult() {
-      foundFaculty = null;
-      document.getElementById('leave-teacher-card').style.display = 'none';
-      document.getElementById('leave-error').style.display = 'none';
-    }
-
 
     async function resetAllDeviceLocks() {
       const btn = document.getElementById('btn-reset-all-devices');

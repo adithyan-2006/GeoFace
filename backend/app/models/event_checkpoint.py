@@ -81,7 +81,7 @@ class EventAttendance(db.Model):
     checkpoint_id = db.Column(db.String(36), db.ForeignKey("event_checkpoints.id", ondelete="CASCADE"), nullable=False)
     
     from sqlalchemy.dialects.postgresql import UUID as PG_UUID
-    teacher_id = db.Column(PG_UUID(as_uuid=False), db.ForeignKey("teachers.teacher_id", ondelete="CASCADE"), nullable=False)
+    teacher_id = db.Column(db.String(36).with_variant(PG_UUID(as_uuid=False), "postgresql"), db.ForeignKey("teachers.teacher_id", ondelete="CASCADE"), nullable=False)
     
     timestamp = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     status = db.Column(db.String(20), default="attended")

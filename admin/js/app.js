@@ -187,21 +187,36 @@ async function updateGlobalAlertBadge() {
 
 function renderSparkline(elementId, dataArray, color) {
   const el = document.getElementById(elementId);
-  if (!el || !dataArray || dataArray.length === 0) return;
+  if (!el) return;
+  if (!dataArray || dataArray.length === 0) {
+    el.innerHTML = '';
+    return;
+  }
   
-  const width = 60;
-  const height = 24;
+  const width = 80;
+  const height = 28;
   const max = Math.max(...dataArray, 1);
   const min = 0;
+  const gradId = `spark-grad-${elementId}`;
   
   const points = dataArray.map((val, i) => {
-    const x = (i / (dataArray.length - 1)) * width;
-    const y = height - ((val - min) / (max - min)) * height;
-    return `${x},${y}`;
-  }).join(' ');
+    const x = (i / Math.max(dataArray.length - 1, 1)) * width;
+    const y = Math.max(4, Math.min(height - 4, height - ((val - min) / (max - min)) * (height - 8) - 4));
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  });
+
+  const polylinePoints = points.join(' ');
+  const areaPoints = `0,${height} ${polylinePoints} ${width},${height}`;
 
   el.innerHTML = `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" fill="none" xmlns="http://www.w3.org/2000/svg">
-    <polyline points="${points}" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <defs>
+      <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="${color}" stop-opacity="0.3"/>
+        <stop offset="100%" stop-color="${color}" stop-opacity="0.0"/>
+      </linearGradient>
+    </defs>
+    <polygon points="${areaPoints}" fill="url(#${gradId})"/>
+    <polyline points="${polylinePoints}" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
   </svg>`;
 }
 
@@ -210,13 +225,13 @@ function renderStatChange(elementId, todayVal, yesterdayVal, isRate = false) {
   if (!el) return;
   
   if (yesterdayVal === undefined) {
-    el.innerHTML = '<span style="color:var(--text-muted)">No previous data</span>';
+    el.innerHTML = '<span style="color:var(--text-dim); font-size:11px;">No previous data</span>';
     return;
   }
   
   const diff = todayVal - yesterdayVal;
   if (diff === 0) {
-    el.innerHTML = '<span style="color:var(--text-muted)">0% from yesterday</span>';
+    el.innerHTML = '<span style="color:var(--text-dim); font-size:11px;">0% from yesterday</span>';
     return;
   }
   
@@ -224,19 +239,21 @@ function renderStatChange(elementId, todayVal, yesterdayVal, isRate = false) {
   if (yesterdayVal > 0) {
     percentage = ((diff / yesterdayVal) * 100).toFixed(1);
   } else {
-    percentage = 100; // If yesterday was 0 and today > 0
+    percentage = 100;
   }
   
-  // For rate it's just the absolute difference
   if (isRate) {
     percentage = diff.toFixed(1);
   }
   
-  const color = diff > 0 ? (elementId.includes('failure') ? 'var(--error)' : 'var(--success)') : (elementId.includes('failure') ? 'var(--success)' : 'var(--error)');
-  const sign = diff > 0 ? '+' : '';
+  const isFailure = elementId.includes('failure');
+  const isPositive = diff > 0;
+  const isGood = isFailure ? !isPositive : isPositive;
+  const color = isGood ? 'var(--success)' : 'var(--error)';
+  const sign = isPositive ? '+' : '';
   const text = isRate ? `${sign}${percentage}% from yesterday` : `${sign}${diff} from yesterday`;
   
-  el.innerHTML = `<span style="color:${color}">${text}</span>`;
+  el.innerHTML = `<span style="color:${color}; font-size:11px; font-weight:600; display:inline-flex; align-items:center; gap:2px;">${isGood ? '↑' : '↓'} ${text}</span>`;
 }
 
 async function loadDashboard() {
@@ -289,44 +306,174 @@ async function loadDashboard() {
   loadRecentLogs();
 }
 
+// ── Interactive Telemetry & Chart Management ─────────────────────────
+
+window._trendState = {
+  range: '30d',
+  style: 'line',
+  successTrend: [],
+  failureTrend: [],
+  monthStr: '',
+  daysCount: 30
+};
+
+async function refreshTelemetry() {
+  const icon = document.getElementById('refresh-spinner-icon');
+  if (icon) icon.style.animation = 'spin 0.8s linear infinite';
+  try {
+    await loadDashboard();
+  } finally {
+    if (icon) {
+      setTimeout(() => { icon.style.animation = ''; }, 600);
+    }
+  }
+}
+
+function setTrendRange(range) {
+  if (!window._trendState) return;
+  window._trendState.range = range;
+  document.getElementById('btn-trend-30d')?.classList.toggle('active', range === '30d');
+  document.getElementById('btn-trend-7d')?.classList.toggle('active', range === '7d');
+  rebuildTrendChart();
+}
+
+function setTrendStyle(style) {
+  if (!window._trendState) return;
+  window._trendState.style = style;
+  document.getElementById('btn-trend-line')?.classList.toggle('active', style === 'line');
+  document.getElementById('btn-trend-bar')?.classList.toggle('active', style === 'bar');
+  rebuildTrendChart();
+}
+
 function renderTrendChart(successTrend, failureTrend, monthStr, daysCount) {
+  window._trendState.successTrend = successTrend || [];
+  window._trendState.failureTrend = failureTrend || [];
+  window._trendState.monthStr = monthStr || '';
+  window._trendState.daysCount = daysCount || successTrend.length || 30;
+
+  const monthLabel = document.getElementById('trend-month-label');
+  if (monthLabel && monthStr) {
+    monthLabel.textContent = monthStr;
+  }
+
+  rebuildTrendChart();
+}
+
+function getChartThemeColors() {
+  const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+  return {
+    isLight,
+    textColor: isLight ? '#64748b' : '#94a3b8',
+    labelColor: isLight ? '#334155' : '#cbd5e1',
+    gridColor: isLight ? 'rgba(15, 23, 42, 0.06)' : 'rgba(255, 255, 255, 0.04)',
+    gridColorX: isLight ? 'rgba(15, 23, 42, 0.04)' : 'rgba(255, 255, 255, 0.03)',
+    tooltipBg: isLight ? '#ffffff' : '#111118',
+    tooltipTitle: isLight ? '#0f172a' : '#e2e8f0',
+    tooltipBody: isLight ? '#475569' : '#94a3b8',
+    tooltipBorder: isLight ? '#e2e8f0' : 'rgba(255, 255, 255, 0.08)',
+    primary: isLight ? '#7c3aed' : '#8b5cf6',
+    emptyTrack: isLight ? 'rgba(15, 23, 42, 0.06)' : 'rgba(255, 255, 255, 0.05)'
+  };
+}
+
+function rebuildTrendChart() {
   const canvas = document.getElementById('trendChart');
   if (!canvas) return;
   if (trendChart) trendChart.destroy();
-  
-  const monthLabel = document.getElementById('trend-month-label');
-  if (monthLabel && monthStr) {
-    monthLabel.textContent = '- ' + monthStr;
+
+  const state = window._trendState;
+  const is7d = state.range === '7d';
+  const isLine = state.style === 'line';
+  const daysInMonth = state.daysCount || state.successTrend.length || 30;
+
+  let labels = [];
+  let sData = [];
+  let fData = [];
+
+  if (is7d) {
+    const sliceLen = Math.min(7, state.successTrend.length);
+    const startIdx = Math.max(0, state.successTrend.length - sliceLen);
+    sData = state.successTrend.slice(startIdx);
+    fData = state.failureTrend.slice(startIdx);
+    for (let i = 0; i < sData.length; i++) {
+      labels.push(`Day ${startIdx + i + 1}`);
+    }
+  } else {
+    sData = state.successTrend;
+    fData = state.failureTrend;
+    for (let i = 1; i <= daysInMonth; i++) {
+      labels.push(i.toString());
+    }
+  }
+
+  // Summary Metrics
+  const totalSuccess = state.successTrend.reduce((a, b) => a + b, 0);
+  const totalFailure = state.failureTrend.reduce((a, b) => a + b, 0);
+  const totalScans = totalSuccess + totalFailure;
+
+  const chip = document.getElementById('chip-total-scans');
+  if (chip) {
+    chip.style.display = 'inline-flex';
+    chip.textContent = `Month Total: ${totalScans.toLocaleString()} Scans`;
+  }
+
+  // Standby Banner visibility
+  const standbyBanner = document.getElementById('trend-standby-banner');
+  if (standbyBanner) {
+    standbyBanner.style.display = totalScans === 0 ? 'block' : 'none';
   }
 
   const ctx = canvas.getContext('2d');
+  const themeColors = getChartThemeColors();
 
-  // Labels for days 1 to daysCount
-  const labels = [];
-  const daysInMonth = daysCount || successTrend.length;
-  for (let i = 1; i <= daysInMonth; i++) {
-    labels.push(i.toString());
+  // Create smooth gradients for Line/Spline mode
+  let gradSuccess = '#10b981';
+  let gradFailure = '#ef4444';
+  if (isLine) {
+    const gS = ctx.createLinearGradient(0, 0, 0, 260);
+    gS.addColorStop(0, themeColors.isLight ? 'rgba(16, 185, 129, 0.22)' : 'rgba(16, 185, 129, 0.28)');
+    gS.addColorStop(1, 'rgba(16, 185, 129, 0.0)');
+    gradSuccess = gS;
+
+    const gF = ctx.createLinearGradient(0, 0, 0, 260);
+    gF.addColorStop(0, themeColors.isLight ? 'rgba(239, 68, 68, 0.18)' : 'rgba(239, 68, 68, 0.24)');
+    gF.addColorStop(1, 'rgba(239, 68, 68, 0.0)');
+    gradFailure = gF;
   }
 
   trendChart = new Chart(ctx, {
-    type: 'bar',
+    type: isLine ? 'line' : 'bar',
     data: {
       labels,
       datasets: [
         {
-          label: 'Successful',
-          data: successTrend,
-          backgroundColor: '#10b981', // green
-          borderRadius: 4,
-          barPercentage: 0.7,
+          label: 'Verified Passes',
+          data: sData,
+          backgroundColor: isLine ? gradSuccess : '#10b981',
+          borderColor: '#10b981',
+          borderWidth: isLine ? 2.2 : 0,
+          borderRadius: isLine ? 0 : 4,
+          fill: isLine,
+          tension: 0.38,
+          pointRadius: isLine ? (is7d ? 4 : (totalScans > 0 ? 2 : 0)) : 0,
+          pointHoverRadius: 6,
+          pointBackgroundColor: '#10b981',
+          barPercentage: 0.65,
           categoryPercentage: 0.8
         },
         {
-          label: 'Failed',
-          data: failureTrend,
-          backgroundColor: '#ef4444', // red
-          borderRadius: 4,
-          barPercentage: 0.7,
+          label: 'Flagged / Failed',
+          data: fData,
+          backgroundColor: isLine ? gradFailure : '#ef4444',
+          borderColor: '#ef4444',
+          borderWidth: isLine ? 2.0 : 0,
+          borderRadius: isLine ? 0 : 4,
+          fill: isLine,
+          tension: 0.38,
+          pointRadius: isLine ? (is7d ? 4 : (totalScans > 0 ? 2 : 0)) : 0,
+          pointHoverRadius: 6,
+          pointBackgroundColor: '#ef4444',
+          barPercentage: 0.65,
           categoryPercentage: 0.8
         }
       ]
@@ -346,41 +493,42 @@ function renderTrendChart(successTrend, failureTrend, monthStr, daysCount) {
           labels: {
             usePointStyle: true,
             boxWidth: 8,
-            color: '#cbd5e1',
-            font: { family: 'Inter', size: 12 }
+            color: themeColors.labelColor,
+            font: { family: 'Inter', size: 11, weight: '600' }
           }
         },
         tooltip: {
-          backgroundColor: '#111118',
-          titleColor: '#e2e8f0',
-          bodyColor: '#94a3b8',
-          borderColor: 'rgba(255,255,255,0.08)',
+          backgroundColor: themeColors.tooltipBg,
+          titleColor: themeColors.tooltipTitle,
+          bodyColor: themeColors.tooltipBody,
+          borderColor: themeColors.tooltipBorder,
           borderWidth: 1,
           padding: 12,
           cornerRadius: 8,
           titleFont: { family: 'Inter', size: 13, weight: 'bold' },
-          bodyFont: { family: 'Inter', size: 13 },
+          bodyFont: { family: 'Inter', size: 12 },
           usePointStyle: true,
           callbacks: {
             title: function(context) {
               const day = context[0].label;
-              const month = monthStr ? monthStr.split(' ')[0] : '';
-              return month ? `${month} - Day ${day}` : `Day ${day}`;
+              const month = state.monthStr ? state.monthStr.split(' ')[0] : '';
+              return month ? `${month} · ${day}` : day;
             }
           }
         }
       },
       scales: {
         x: {
-          stacked: true,
-          ticks: { color: '#64748b', font: { family: 'Inter', size: 11 } },
-          grid: { display: false },
+          stacked: !isLine,
+          ticks: { color: themeColors.textColor, font: { family: 'Inter', size: 10 } },
+          grid: { color: themeColors.gridColorX },
         },
         y: {
-          stacked: true,
-          ticks: { color: '#64748b', font: { family: 'Inter', size: 11 }, precision: 0 },
-          grid: { color: 'rgba(255,255,255,0.05)', borderDash: [4, 4] },
+          stacked: !isLine,
+          ticks: { color: '#64748b', font: { family: 'Inter', size: 10 }, precision: 0 },
+          grid: { color: themeColors.gridColor, borderDash: [4, 4] },
           beginAtZero: true,
+          suggestedMax: isLine ? 2 : undefined
         }
       }
     }
@@ -392,16 +540,21 @@ function renderTodayChart(success, failure) {
   if (!ctx) return;
   if (todayChart) todayChart.destroy();
 
+  window._todayState = { success, failure };
+  const themeColors = getChartThemeColors();
+
   const total = success + failure;
   const pct = total > 0 ? Math.round((success / total) * 100) : 0;
 
-  const pctEl = document.getElementById('today-success-percent');
   const succEl = document.getElementById('today-success-count');
   const failEl = document.getElementById('today-failure-count');
+  const dValEl = document.getElementById('today-doughnut-val');
+  const dLblEl = document.getElementById('today-doughnut-lbl');
 
-  if (pctEl) pctEl.textContent = `${pct}%`;
   if (succEl) succEl.textContent = success.toLocaleString();
   if (failEl) failEl.textContent = failure.toLocaleString();
+  if (dValEl) dValEl.textContent = total > 0 ? `${pct}%` : '0';
+  if (dLblEl) dLblEl.textContent = total > 0 ? 'PASS' : 'TODAY';
 
   const hasData = success > 0 || failure > 0;
 
@@ -411,22 +564,22 @@ function renderTodayChart(success, failure) {
       labels: hasData ? ['Successful', 'Failed'] : ['No Data'],
       datasets: [{
         data: hasData ? [success, failure] : [1],
-        backgroundColor: hasData ? ['#10b981', '#ef4444'] : ['rgba(255,255,255,0.05)'],
+        backgroundColor: hasData ? ['#10b981', '#ef4444'] : [themeColors.emptyTrack],
         borderWidth: 0,
       }],
     },
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      cutout: '75%',
+      cutout: '76%',
       plugins: {
         legend: { display: false },
         tooltip: {
           enabled: hasData,
-          backgroundColor: '#111118',
-          titleColor: '#e2e8f0',
-          bodyColor: '#94a3b8',
-          borderColor: 'rgba(255,255,255,0.08)',
+          backgroundColor: themeColors.tooltipBg,
+          titleColor: themeColors.tooltipTitle,
+          bodyColor: themeColors.tooltipBody,
+          borderColor: themeColors.tooltipBorder,
           borderWidth: 1,
           padding: 10,
           cornerRadius: 8,
@@ -444,6 +597,8 @@ function renderFacultyChart(active, inactive) {
   if (!ctx) return;
   if (teachersChart) teachersChart.destroy();
   
+  window._facultyState = { total: active, inactive };
+  const themeColors = getChartThemeColors();
   const hasData = active > 0 || inactive > 0;
   
   teachersChart = new Chart(ctx, {
@@ -452,22 +607,22 @@ function renderFacultyChart(active, inactive) {
       labels: hasData ? ['Active', 'Inactive'] : ['No Data'],
       datasets: [{
         data: hasData ? [active, inactive] : [1],
-        backgroundColor: hasData ? ['#8b5cf6', 'rgba(255,255,255,0.05)'] : ['rgba(255,255,255,0.05)'],
+        backgroundColor: hasData ? [themeColors.primary, themeColors.emptyTrack] : [themeColors.emptyTrack],
         borderWidth: 0,
       }],
     },
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      cutout: '70%',
+      cutout: '72%',
       plugins: {
         legend: { display: false },
         tooltip: {
           enabled: hasData,
-          backgroundColor: '#111118',
-          titleColor: '#e2e8f0',
-          bodyColor: '#94a3b8',
-          borderColor: 'rgba(255,255,255,0.08)',
+          backgroundColor: themeColors.tooltipBg,
+          titleColor: themeColors.tooltipTitle,
+          bodyColor: themeColors.tooltipBody,
+          borderColor: themeColors.tooltipBorder,
           borderWidth: 1,
           padding: 8,
           cornerRadius: 6,
@@ -486,7 +641,10 @@ function renderRateGauge(rate) {
   if (!ctx) return;
   if (rateGaugeChart) rateGaugeChart.destroy();
   
+  window._rateState = { rate };
+  const themeColors = getChartThemeColors();
   const remaining = Math.max(0, 100 - rate);
+  const gaugeColor = rate >= 80 ? '#10b981' : rate >= 50 ? themeColors.primary : '#f59e0b';
   
   rateGaugeChart = new Chart(ctx, {
     type: 'doughnut',
@@ -494,7 +652,7 @@ function renderRateGauge(rate) {
       labels: ['Success', 'Failed'],
       datasets: [{
         data: [rate, remaining],
-        backgroundColor: ['#8b5cf6', 'rgba(255,255,255,0.05)'],
+        backgroundColor: [gaugeColor, themeColors.emptyTrack],
         borderWidth: 0,
         borderRadius: 2,
       }],
@@ -512,74 +670,102 @@ function renderRateGauge(rate) {
 }
 
 function renderFailureChart(stages) {
-  const ctx = document.getElementById('failureChart');
-  if (!ctx) return;
-  if (failureChart) failureChart.destroy();
+  const listEl = document.getElementById('diagnostic-list');
+  if (!listEl) return;
 
   const labelMap = {
-    'face_detection': 'Face Detection',
-    'face_recognition': 'Face Recognition',
-    'geofence': 'Geofencing',
-    'liveness': 'Liveness Check',
-    'frame_decode': 'Frame Decode',
-    'buffer_zone': 'Buffer Zone',
-    'attempt_limit': 'Attempt Limit',
-    'auto_absent': 'Auto Absent'
+    'auto_absent': {
+      name: 'Auto Shift Cutoff',
+      icon: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#f43f5e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`,
+      color: '#f43f5e'
+    },
+    'face_recognition': {
+      name: 'Biometric Face Match',
+      icon: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#a855f7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/><circle cx="12" cy="12" r="3.5"/></svg>`,
+      color: '#a855f7'
+    },
+    'liveness': {
+      name: 'Liveness & Anti-Spoof',
+      icon: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>`,
+      color: '#10b981'
+    },
+    'geofence': {
+      name: 'Campus Perimeter',
+      icon: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>`,
+      color: '#38bdf8'
+    },
+    'face_detection': {
+      name: 'Detection & Blur Filter',
+      icon: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>`,
+      color: '#f59e0b'
+    },
+    'attempt_limit': {
+      name: 'Max Attempts Exceeded',
+      icon: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fb7185" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>`,
+      color: '#fb7185'
+    },
+    'buffer_zone': {
+      name: 'Perimeter Buffer Zone',
+      icon: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#818cf8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>`,
+      color: '#818cf8'
+    },
+    'frame_decode': {
+      name: 'Video Frame Ingestion',
+      icon: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="15" height="16" rx="2"/><polygon points="17 8 22 5 22 19 17 16"/></svg>`,
+      color: '#64748b'
+    }
   };
 
-  const rawLabels = Object.keys(stages);
-  const filteredStages = rawLabels.reduce((acc, key) => {
-    if (stages[key] > 0) acc[key] = stages[key];
-    return acc;
-  }, {});
+  const keys = Object.keys(stages || {});
+  let totalFailures = 0;
+  keys.forEach(k => { totalFailures += (stages[k] || 0); });
 
-  const finalLabels = Object.keys(filteredStages).length > 0 ? Object.keys(filteredStages) : ['No Failures'];
-  const values = Object.keys(filteredStages).length > 0 ? Object.values(filteredStages) : [0];
+  const badge = document.getElementById('diagnostic-total-badge');
+  if (badge) {
+    badge.textContent = `${totalFailures} AUDIT FLAGS`;
+    badge.style.color = totalFailures > 0 ? '#f59e0b' : '#10b981';
+    badge.style.borderColor = totalFailures > 0 ? 'rgba(245, 158, 11, 0.3)' : 'rgba(16, 185, 129, 0.3)';
+    badge.style.background = totalFailures > 0 ? 'rgba(245, 158, 11, 0.1)' : 'rgba(16, 185, 129, 0.1)';
+  }
 
-  const labels = finalLabels.map(s => labelMap[s] || s || 'Unknown');
-  const colors = ['#ef4444', '#f59e0b', '#c084fc', '#3b82f6', '#14b8a6', '#f97316'];
+  if (totalFailures === 0) {
+    listEl.innerHTML = `
+      <div style="text-align: center; padding: 22px 12px; color: var(--text-muted);">
+        <div style="display:flex; justify-content:center; margin-bottom: 8px;">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+        </div>
+        <div style="font-size: 13px; font-weight: 700; color: #34d399; margin-bottom: 3px;">Zero Security Anomalies</div>
+        <div style="font-size: 11px; color: var(--text-dim); line-height: 1.4;">All verification attempts adhering to campus geofencing, facial recognition, and anti-spoof thresholds.</div>
+      </div>
+    `;
+    return;
+  }
 
-  failureChart = new Chart(ctx, {
-    type: 'bar',
-    data: {
-      labels,
-      datasets: [{
-        label: 'Count',
-        data: values,
-        backgroundColor: colors.slice(0, labels.length),
-        borderRadius: 4,
-        barThickness: 8,
-      }],
-    },
-    options: {
-      indexAxis: 'y',
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: { display: false },
-        tooltip: {
-          backgroundColor: '#111118',
-          titleColor: '#e2e8f0',
-          bodyColor: '#94a3b8',
-          borderColor: 'rgba(255,255,255,0.08)',
-          borderWidth: 1,
-          padding: 10,
-          cornerRadius: 8,
-        }
-      },
-      scales: {
-        x: {
-          ticks: { color: '#94a3b8', font: { family: 'Inter', size: 10 }, precision: 0 },
-          grid: { color: 'rgba(255,255,255,0.05)' },
-          beginAtZero: true,
-        },
-        y: {
-          ticks: { color: '#94a3b8', font: { family: 'Inter', size: 10 } },
-          grid: { display: false },
-        },
-      },
-    },
-  });
+  // Sort keys by count descending
+  const sortedKeys = keys.filter(k => (stages[k] || 0) > 0).sort((a, b) => (stages[b] || 0) - (stages[a] || 0));
+  const displayKeys = sortedKeys.length > 0 ? sortedKeys.slice(0, 5) : ['auto_absent', 'face_recognition', 'liveness', 'geofence', 'face_detection'];
+
+  const fallbackIcon = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`;
+
+  listEl.innerHTML = displayKeys.map(k => {
+    const info = labelMap[k] || { name: k.replace(/_/g, ' '), icon: fallbackIcon, color: '#94a3b8' };
+    const count = stages[k] || 0;
+    const pct = totalFailures > 0 ? Math.round((count / totalFailures) * 100) : 0;
+    return `
+      <div class="diag-item">
+        <div class="diag-meta">
+          <span class="diag-name" style="display:inline-flex; align-items:center; gap:6px;">
+            <span style="display:inline-flex; align-items:center;">${info.icon}</span>
+            <span>${info.name}</span>
+          </span>
+          <span class="diag-badge" style="color: ${info.color}; border-color: ${info.color}40;">${count} (${pct}%)</span>
+        </div>
+        <div class="diag-track">
+          <div class="diag-fill" style="width: ${Math.max(pct, count > 0 ? 5 : 0)}%; background: ${info.color}; box-shadow: 0 0 8px ${info.color}50;"></div>
+        </div>
+      </div>
+    `;
+  }).join('');
 }
 
 async function loadRecentLogs() {
@@ -589,7 +775,10 @@ async function loadRecentLogs() {
   const tbody = document.getElementById('recent-tbody');
   if (!tbody) return;
 
-  const validLogs = data.logs.filter(log => !log.reason || (!log.reason.includes('Demo Mode') && !log.reason.includes('Auto-marked absent')));
+  const validLogs = data.logs.filter(log => {
+    if (log.action_type === 'demo_test') return false;
+    return !log.reason || (!log.reason.includes('Demo Mode') && !log.reason.includes('Auto-marked absent'));
+  });
 
   if (!validLogs.length) {
     tbody.innerHTML = '<tr><td colspan="4" class="td-loading">No recent activity detected</td></tr>';
@@ -681,98 +870,148 @@ async function loadRecentLogs() {
 // ── Custom Dialog Helpers (replaces browser confirm/alert) ──────────────────
 
 /**
- * Show a styled in-app confirm dialog.
+ * Show a styled in-app confirm dialog (Light & Dark theme native).
  * Returns a Promise<boolean> — true if confirmed, false if cancelled.
  */
-function uiConfirm(message, { danger = false } = {}) {
+function uiConfirm(message, options = {}) {
+  const isDanger = typeof options === 'boolean' ? options : (options && options.danger);
+  const title = (options && options.title) || (isDanger ? 'Confirm Action' : 'Please Confirm');
+
   return new Promise(resolve => {
-    // Remove any existing dialog
     const existing = document.getElementById('ui-confirm-overlay');
     if (existing) existing.remove();
 
     const overlay = document.createElement('div');
     overlay.id = 'ui-confirm-overlay';
-    overlay.style.cssText = `
-      position:fixed;inset:0;background:rgba(0,0,0,0.65);backdrop-filter:blur(4px);
-      display:flex;align-items:center;justify-content:center;z-index:99999;
-    `;
+    overlay.className = 'modal-overlay ui-dialog-overlay';
 
-    const confirmBtnColor = danger ? '#ef4444' : 'var(--primary, #7c3aed)';
+    const btnColor = isDanger ? '#ef4444' : 'var(--primary, #7c3aed)';
 
     overlay.innerHTML = `
-      <div style="
-        background:var(--surface-1,#111118);border:1px solid var(--border,rgba(255,255,255,0.08));
-        border-radius:16px;padding:28px 28px 24px;max-width:360px;width:90%;
-        box-shadow:0 24px 48px rgba(0,0,0,0.5);text-align:center;
-      ">
-        <div style="width:44px;height:44px;border-radius:50%;background:rgba(239,68,68,0.12);
-                    display:flex;align-items:center;justify-content:center;margin:0 auto 16px;">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="${danger ? '#ef4444' : 'var(--primary,#7c3aed)'}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <div class="modal-card ui-dialog-card">
+        <div class="ui-dialog-icon ${isDanger ? 'ui-dialog-icon--error' : 'ui-dialog-icon--warning'}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
             <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
           </svg>
         </div>
-        <p style="color:var(--text,#e2e8f0);font-size:14px;line-height:1.6;margin-bottom:24px;font-weight:500;">${message}</p>
-        <div style="display:flex;gap:10px;">
-          <button id="ui-confirm-cancel" style="
-            flex:1;padding:11px;border-radius:10px;border:1px solid var(--border,rgba(255,255,255,0.08));
-            background:var(--surface-2,#1e1e2d);color:var(--text,#e2e8f0);font-size:14px;
-            font-weight:600;cursor:pointer;transition:background 0.15s;
-          ">Cancel</button>
-          <button id="ui-confirm-ok" style="
-            flex:1;padding:11px;border-radius:10px;border:none;
-            background:${confirmBtnColor};color:#fff;font-size:14px;
-            font-weight:600;cursor:pointer;transition:opacity 0.15s;
-          ">Confirm</button>
+        ${title ? `<h3 class="ui-dialog-title">${typeof escHtml === 'function' ? escHtml(title) : title}</h3>` : ''}
+        <p class="ui-dialog-msg">${typeof escHtml === 'function' ? escHtml(message) : message}</p>
+        <div style="display:flex;gap:12px;margin-top:4px;">
+          <button id="ui-confirm-cancel" class="ui-dialog-btn-cancel">Cancel</button>
+          <button id="ui-confirm-ok" class="ui-dialog-btn-ok" style="flex:1;background:${btnColor};">Confirm</button>
         </div>
       </div>
     `;
 
     document.body.appendChild(overlay);
 
-    document.getElementById('ui-confirm-ok').onclick = () => { overlay.remove(); resolve(true); };
-    document.getElementById('ui-confirm-cancel').onclick = () => { overlay.remove(); resolve(false); };
-    overlay.addEventListener('click', e => { if (e.target === overlay) { overlay.remove(); resolve(false); } });
+    const cleanupAndResolve = (val) => {
+      overlay.remove();
+      resolve(val);
+    };
+
+    document.getElementById('ui-confirm-ok').onclick = () => cleanupAndResolve(true);
+    document.getElementById('ui-confirm-cancel').onclick = () => cleanupAndResolve(false);
+    overlay.addEventListener('click', e => { if (e.target === overlay) cleanupAndResolve(false); });
   });
 }
 
 /**
- * Show a styled in-app alert (info/error notice).
- * Returns a Promise that resolves when dismissed.
+ * Show a styled in-app alert (info/success/error notice, Light & Dark theme native).
+ * Supports both signatures:
+ *   uiAlert('Message', { type: 'error' })
+ *   uiAlert('Title', 'Message')
  */
-function uiAlert(message, { type = 'info' } = {}) {
+function uiAlert(arg1, arg2) {
+  let title = '';
+  let message = '';
+  let type = 'info';
+
+  if (typeof arg2 === 'string') {
+    title = arg1 || '';
+    message = arg2 || '';
+  } else if (typeof arg2 === 'object' && arg2 !== null) {
+    message = arg1 || '';
+    type = arg2.type || 'info';
+    title = arg2.title || '';
+  } else {
+    message = arg1 || '';
+    type = 'info';
+  }
+
   return new Promise(resolve => {
     const existing = document.getElementById('ui-alert-overlay');
     if (existing) existing.remove();
 
     const overlay = document.createElement('div');
     overlay.id = 'ui-alert-overlay';
-    overlay.style.cssText = `
-      position:fixed;inset:0;background:rgba(0,0,0,0.65);backdrop-filter:blur(4px);
-      display:flex;align-items:center;justify-content:center;z-index:99999;
-    `;
+    overlay.className = 'modal-overlay ui-dialog-overlay';
 
-    const color = type === 'error' ? '#ef4444' : type === 'success' ? '#10b981' : 'var(--primary,#7c3aed)';
+    let iconSvg = '';
+    let iconClass = 'ui-dialog-icon--info';
+    let btnColor = 'var(--primary, #7c3aed)';
+
+    if (type === 'error') {
+      iconClass = 'ui-dialog-icon--error';
+      btnColor = '#ef4444';
+      iconSvg = `
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"/>
+          <line x1="12" y1="8" x2="12" y2="12"/>
+          <line x1="12" y1="16" x2="12.01" y2="16"/>
+        </svg>
+      `;
+    } else if (type === 'success') {
+      iconClass = 'ui-dialog-icon--success';
+      btnColor = '#10b981';
+      iconSvg = `
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+          <polyline points="22 4 12 14.01 9 11.01"/>
+        </svg>
+      `;
+    } else {
+      iconClass = 'ui-dialog-icon--info';
+      btnColor = 'var(--primary, #7c3aed)';
+      iconSvg = `
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"/>
+          <line x1="12" y1="16" x2="12" y2="12"/>
+          <line x1="12" y1="8" x2="12.01" y2="8"/>
+        </svg>
+      `;
+    }
+
+    const safeTitle = typeof escHtml === 'function' ? escHtml(title) : title;
+    const safeMsg = typeof escHtml === 'function' ? escHtml(message) : message;
 
     overlay.innerHTML = `
-      <div style="
-        background:var(--surface-1,#111118);border:1px solid var(--border,rgba(255,255,255,0.08));
-        border-radius:16px;padding:28px 28px 24px;max-width:340px;width:90%;
-        box-shadow:0 24px 48px rgba(0,0,0,0.5);text-align:center;
-      ">
-        <p style="color:var(--text,#e2e8f0);font-size:14px;line-height:1.6;margin-bottom:22px;font-weight:500;">${message}</p>
-        <button id="ui-alert-ok" style="
-          width:100%;padding:11px;border-radius:10px;border:none;
-          background:${color};color:#fff;font-size:14px;font-weight:600;cursor:pointer;
-        ">OK</button>
+      <div class="modal-card ui-dialog-card">
+        <div class="ui-dialog-icon ${iconClass}">
+          ${iconSvg}
+        </div>
+        ${safeTitle ? `<h3 class="ui-dialog-title">${safeTitle}</h3>` : ''}
+        <p class="ui-dialog-msg">${safeMsg}</p>
+        <button id="ui-alert-ok" class="ui-dialog-btn-ok" style="background:${btnColor};">OK</button>
       </div>
     `;
 
     document.body.appendChild(overlay);
-    document.getElementById('ui-alert-ok').onclick = () => { overlay.remove(); resolve(); };
-    overlay.addEventListener('click', e => { if (e.target === overlay) { overlay.remove(); resolve(); } });
+
+    const cleanupAndResolve = () => {
+      overlay.remove();
+      resolve();
+    };
+
+    document.getElementById('ui-alert-ok').onclick = cleanupAndResolve;
+    overlay.addEventListener('click', e => { if (e.target === overlay) cleanupAndResolve(); });
   });
 }
+
+// Make globally accessible
+window.uiAlert = uiAlert;
+window.uiConfirm = uiConfirm;
 
 
 // --- Uiverse Custom Dropdown Logic ---
@@ -882,3 +1121,63 @@ function setUiverseSelectValue(selectId, value) {
 
 // Auto-init on DOMContentLoaded
 document.addEventListener('DOMContentLoaded', initUiverseSelects);
+
+
+// ── Theme Management & Telemetry Synchronization ───────────────────────────
+window.applyAdminTheme = function(theme, save = true) {
+  const validTheme = (theme === 'light' || theme === 'dark') ? theme : 'dark';
+  document.documentElement.setAttribute('data-theme', validTheme);
+  
+  if (save) {
+    try {
+      localStorage.setItem('geoface_admin_theme', validTheme);
+    } catch (_) {}
+  }
+
+  // Update theme toggle button title/tooltip if element exists
+  const toggleBtn = document.getElementById('nav-theme-toggle');
+  if (toggleBtn) {
+    toggleBtn.setAttribute('title', validTheme === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode');
+    toggleBtn.setAttribute('aria-label', validTheme === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode');
+  }
+
+  // Live refresh telemetry charts with new palette
+  if (typeof rebuildTrendChart === 'function' && window._trendState) {
+    rebuildTrendChart();
+  }
+  if (typeof renderTodayChart === 'function' && window._todayState) {
+    renderTodayChart(window._todayState.success, window._todayState.failure);
+  }
+  if (typeof renderFacultyChart === 'function' && window._facultyState) {
+    renderFacultyChart(window._facultyState.total, window._facultyState.inactive);
+  }
+  if (typeof renderRateGauge === 'function' && window._rateState) {
+    renderRateGauge(window._rateState.rate);
+  }
+
+  // Notify custom listeners (e.g. Map tiles layer switcher)
+  if (typeof window.onAdminThemeChanged === 'function') {
+    window.onAdminThemeChanged(validTheme);
+  }
+};
+
+window.toggleAdminTheme = function() {
+  const current = document.documentElement.getAttribute('data-theme') || 'dark';
+  const next = current === 'light' ? 'dark' : 'light';
+  window.applyAdminTheme(next, true);
+};
+
+// Initialize Theme on load
+(function initAdminTheme() {
+  const saved = localStorage.getItem('geoface_admin_theme');
+  const prefersLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+  const initialTheme = saved || (prefersLight ? 'light' : 'dark');
+  document.documentElement.setAttribute('data-theme', initialTheme);
+
+  // Sync across open browser tabs
+  window.addEventListener('storage', function(e) {
+    if (e.key === 'geoface_admin_theme' && e.newValue) {
+      window.applyAdminTheme(e.newValue, false);
+    }
+  });
+})();

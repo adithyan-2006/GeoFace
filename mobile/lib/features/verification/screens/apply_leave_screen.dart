@@ -5,13 +5,15 @@ import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/custom_loader.dart';
 
 class ApplyLeaveScreen extends StatefulWidget {
-  const ApplyLeaveScreen({super.key});
+  final VoidCallback? onBackToHome;
+  const ApplyLeaveScreen({super.key, this.onBackToHome});
 
   @override
   State<ApplyLeaveScreen> createState() => _ApplyLeaveScreenState();
 }
 
 class _ApplyLeaveScreenState extends State<ApplyLeaveScreen> {
+  AppColors get colors => AppTheme.colors(context);
   final _apiService = ApiService.instance;
   bool _isLoading = false;
   bool _isLoadingHistory = false;
@@ -50,15 +52,16 @@ class _ApplyLeaveScreenState extends State<ApplyLeaveScreen> {
   }
 
   Future<void> _deleteLeave(String id) async {
+    final colors = AppTheme.colors(context);
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1A1A1A),
-        title: const Text('Delete Leave', style: TextStyle(color: Colors.white)),
-        content: const Text('Are you sure you want to delete this leave request?', style: TextStyle(color: Colors.white70)),
+        backgroundColor: colors.surface,
+        title: Text('Delete Leave', style: TextStyle(color: colors.textPrimary, fontWeight: FontWeight.bold)),
+        content: Text('Are you sure you want to delete this leave request?', style: TextStyle(color: colors.textSecondary)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete', style: TextStyle(color: Colors.redAccent))),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Cancel', style: TextStyle(color: colors.textMuted))),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold))),
         ],
       ),
     );
@@ -91,15 +94,25 @@ class _ApplyLeaveScreenState extends State<ApplyLeaveScreen> {
       firstDate: firstDate,
       lastDate: lastDate,
       builder: (context, child) {
+        final isDark = Theme.of(context).brightness == Brightness.dark;
         return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.dark(
-              primary: AppTheme.primary,
-              onPrimary: Colors.white,
-              surface: Color(0xFF1E1E1E),
-              onSurface: Colors.white,
-            ),
-          ),
+          data: isDark
+              ? ThemeData.dark().copyWith(
+                  colorScheme: const ColorScheme.dark(
+                    primary: AppTheme.primary,
+                    onPrimary: Colors.white,
+                    surface: Color(0xFF1E1E1E),
+                    onSurface: Colors.white,
+                  ),
+                )
+              : ThemeData.light().copyWith(
+                  colorScheme: ColorScheme.light(
+                    primary: AppTheme.primary,
+                    onPrimary: Colors.white,
+                    surface: colors.surface,
+                    onSurface: colors.textPrimary,
+                  ),
+                ),
           child: child!,
         );
       },
@@ -174,18 +187,25 @@ class _ApplyLeaveScreenState extends State<ApplyLeaveScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppTheme.colors(context);
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: colors.bg,
       appBar: AppBar(
-        backgroundColor: Colors.black,
+        backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 20),
-          onPressed: () => Navigator.pop(context),
+          icon: Icon(Icons.arrow_back_ios_new_rounded, color: colors.textPrimary, size: 20),
+          onPressed: () {
+            if (Navigator.canPop(context)) {
+              Navigator.pop(context);
+            } else if (widget.onBackToHome != null) {
+              widget.onBackToHome!();
+            }
+          },
         ),
-        title: const Text(
+        title: Text(
           'Leave Management',
-          style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+          style: TextStyle(color: colors.textPrimary, fontSize: 18, fontWeight: FontWeight.bold),
         ),
         centerTitle: true,
       ),
@@ -198,14 +218,15 @@ class _ApplyLeaveScreenState extends State<ApplyLeaveScreen> {
             Container(
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
-                color: const Color(0xFF121212),
+                color: colors.surface,
                 borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: Colors.white.withOpacity(0.1)),
+                border: Border.all(color: colors.border),
+                boxShadow: colors.cardShadow,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Apply for Leave', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white)),
+                  Text('Apply for Leave', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: colors.textPrimary)),
                   const SizedBox(height: 24),
                   
                   // Leave Type Toggle
@@ -217,12 +238,18 @@ class _ApplyLeaveScreenState extends State<ApplyLeaveScreen> {
                           child: Container(
                             padding: const EdgeInsets.symmetric(vertical: 12),
                             decoration: BoxDecoration(
-                              color: _leaveType == 'normal' ? AppTheme.primary.withOpacity(0.2) : Colors.transparent,
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: _leaveType == 'normal' ? AppTheme.primary : Colors.white24),
+                              color: _leaveType == 'normal' ? AppTheme.primary.withValues(alpha: 0.15) : colors.surfaceElevated,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: _leaveType == 'normal' ? AppTheme.primary : colors.border),
                             ),
                             alignment: Alignment.center,
-                            child: Text('Normal', style: TextStyle(color: _leaveType == 'normal' ? AppTheme.primary : Colors.white54, fontWeight: FontWeight.bold)),
+                            child: Text(
+                              'Normal',
+                              style: TextStyle(
+                                color: _leaveType == 'normal' ? AppTheme.primary : colors.textMuted,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -233,21 +260,27 @@ class _ApplyLeaveScreenState extends State<ApplyLeaveScreen> {
                           child: Container(
                             padding: const EdgeInsets.symmetric(vertical: 12),
                             decoration: BoxDecoration(
-                              color: _leaveType == 'emergency' ? Colors.red.withOpacity(0.2) : Colors.transparent,
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: _leaveType == 'emergency' ? Colors.red : Colors.white24),
+                              color: _leaveType == 'emergency' ? Colors.red.withValues(alpha: 0.15) : colors.surfaceElevated,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: _leaveType == 'emergency' ? Colors.red : colors.border),
                             ),
                             alignment: Alignment.center,
-                            child: Text('Emergency', style: TextStyle(color: _leaveType == 'emergency' ? Colors.red : Colors.white54, fontWeight: FontWeight.bold)),
+                            child: Text(
+                              'Emergency',
+                              style: TextStyle(
+                                color: _leaveType == 'emergency' ? Colors.red : colors.textMuted,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
                           ),
                         ),
                       ),
                     ],
                   ),
                   if (_leaveType == 'normal')
-                    const Padding(
-                      padding: EdgeInsets.only(top: 8.0),
-                      child: Text('Requires 16hrs advance notice', style: TextStyle(color: Colors.white54, fontSize: 12)),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8.0),
+                      child: Text('Requires 16hrs advance notice', style: TextStyle(color: colors.textMuted, fontSize: 12)),
                     ),
 
                   const SizedBox(height: 20),
@@ -259,43 +292,73 @@ class _ApplyLeaveScreenState extends State<ApplyLeaveScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text('Start Date', style: TextStyle(color: Colors.white54, fontSize: 13)),
+                            Text('Start Date', style: TextStyle(color: colors.textSecondary, fontSize: 13, fontWeight: FontWeight.w500)),
                             const SizedBox(height: 8),
                             GestureDetector(
                               onTap: () => _selectDate(context, true),
                               child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                                 decoration: BoxDecoration(
-                                  color: Colors.white.withOpacity(0.05),
+                                  color: colors.surfaceElevated,
                                   borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: colors.border),
                                 ),
-                                child: Text(
-                                  _startDate != null ? DateFormat('dd MMM yyyy').format(_startDate!) : 'Select Date',
-                                  style: TextStyle(color: _startDate != null ? Colors.white : Colors.white38),
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.calendar_today_rounded, size: 14, color: _startDate != null ? AppTheme.primary : colors.textMuted),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        _startDate != null ? DateFormat('dd MMM yyyy').format(_startDate!) : 'Select Date',
+                                        style: TextStyle(
+                                          color: _startDate != null ? colors.textPrimary : colors.textMuted,
+                                          fontSize: 13,
+                                          fontWeight: _startDate != null ? FontWeight.w600 : FontWeight.normal,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ),
                           ],
                         ),
                       ),
-                      const SizedBox(width: 16),
+                      const SizedBox(width: 14),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text('End Date', style: TextStyle(color: Colors.white54, fontSize: 13)),
+                            Text('End Date', style: TextStyle(color: colors.textSecondary, fontSize: 13, fontWeight: FontWeight.w500)),
                             const SizedBox(height: 8),
                             GestureDetector(
                               onTap: () => _selectDate(context, false),
                               child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                                 decoration: BoxDecoration(
-                                  color: Colors.white.withOpacity(0.05),
+                                  color: colors.surfaceElevated,
                                   borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: colors.border),
                                 ),
-                                child: Text(
-                                  _endDate != null ? DateFormat('dd MMM yyyy').format(_endDate!) : 'Select Date',
-                                  style: TextStyle(color: _endDate != null ? Colors.white : Colors.white38),
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.calendar_today_rounded, size: 14, color: _endDate != null ? AppTheme.primary : colors.textMuted),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        _endDate != null ? DateFormat('dd MMM yyyy').format(_endDate!) : 'Select Date',
+                                        style: TextStyle(
+                                          color: _endDate != null ? colors.textPrimary : colors.textMuted,
+                                          fontSize: 13,
+                                          fontWeight: _endDate != null ? FontWeight.w600 : FontWeight.normal,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ),
@@ -310,7 +373,7 @@ class _ApplyLeaveScreenState extends State<ApplyLeaveScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('Half Day Leave', style: TextStyle(color: Colors.white, fontSize: 15)),
+                      Text('Half Day Leave', style: TextStyle(color: colors.textPrimary, fontSize: 15, fontWeight: FontWeight.w600)),
                       Switch(
                         value: _isHalfDay,
                         onChanged: (val) => setState(() => _isHalfDay = val),
@@ -321,20 +384,29 @@ class _ApplyLeaveScreenState extends State<ApplyLeaveScreen> {
                   const SizedBox(height: 16),
 
                   // Reason
-                  Text(_leaveType == 'emergency' ? 'Reason (Required)' : 'Reason (Optional)', style: const TextStyle(color: Colors.white54, fontSize: 13)),
+                  Text(_leaveType == 'emergency' ? 'Reason (Required)' : 'Reason (Optional)', style: TextStyle(color: colors.textSecondary, fontSize: 13, fontWeight: FontWeight.w500)),
                   const SizedBox(height: 8),
                   TextField(
                     controller: _reasonController,
-                    style: const TextStyle(color: Colors.white),
+                    style: TextStyle(color: colors.textPrimary, fontSize: 14),
                     decoration: InputDecoration(
                       filled: true,
-                      fillColor: Colors.white.withOpacity(0.05),
+                      fillColor: colors.surfaceElevated,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide.none,
+                        borderSide: BorderSide(color: colors.border),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(color: colors.border),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: AppTheme.primary, width: 1.5),
                       ),
                       hintText: 'Enter reason...',
-                      hintStyle: const TextStyle(color: Colors.white38),
+                      hintStyle: TextStyle(color: colors.textMuted, fontSize: 13),
+                      contentPadding: const EdgeInsets.all(14),
                     ),
                     maxLines: 2,
                   ),
@@ -351,7 +423,7 @@ class _ApplyLeaveScreenState extends State<ApplyLeaveScreen> {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
                       child: _isLoading 
-                          ? Transform.scale(scale: 0.6, child: CustomLoader(color: Colors.white))
+                          ? Transform.scale(scale: 0.6, child: const CustomLoader(color: Colors.white))
                           : const Text('Submit Application', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
                     ),
                   ),
@@ -363,7 +435,7 @@ class _ApplyLeaveScreenState extends State<ApplyLeaveScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text('Recent Applications', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white)),
+                Text('Recent Applications', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: colors.textPrimary)),
                 IconButton(
                   icon: const Icon(Icons.refresh, color: AppTheme.primary, size: 20),
                   onPressed: () => _loadLeaveHistory(),
@@ -382,7 +454,7 @@ class _ApplyLeaveScreenState extends State<ApplyLeaveScreen> {
               Center(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 30),
-                  child: Text('No recent leave requests', style: TextStyle(color: Colors.white.withOpacity(0.5))),
+                  child: Text('No recent leave requests', style: TextStyle(color: colors.textMuted, fontSize: 14)),
                 ),
               )
             else
@@ -408,9 +480,10 @@ class _ApplyLeaveScreenState extends State<ApplyLeaveScreen> {
                   return Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF1A1A1A),
+                      color: colors.surface,
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: Colors.white.withOpacity(0.05)),
+                      border: Border.all(color: colors.border),
+                      boxShadow: colors.cardShadow,
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -419,11 +492,11 @@ class _ApplyLeaveScreenState extends State<ApplyLeaveScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(dateStr, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
+                            Text(dateStr, style: TextStyle(color: colors.textPrimary, fontWeight: FontWeight.bold, fontSize: 16)),
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                               decoration: BoxDecoration(
-                                color: statusColor.withOpacity(0.15),
+                                color: statusColor.withValues(alpha: 0.15),
                                 borderRadius: BorderRadius.circular(20),
                               ),
                               child: Text(
@@ -437,7 +510,7 @@ class _ApplyLeaveScreenState extends State<ApplyLeaveScreen> {
                         
                         // Middle Row: Applied Date
                         Text('Applied: ${DateFormat('dd MMM hh:mm a').format(DateTime.parse(leave['applied_at']).toLocal())}', 
-                          style: const TextStyle(color: Colors.white54, fontSize: 12)),
+                          style: TextStyle(color: colors.textMuted, fontSize: 12)),
                         
                         // Bottom Row: Pills & Actions
                         if (leave['is_half_day'] || leave['leave_type'] == 'emergency' || showDelete) ...[
@@ -451,7 +524,7 @@ class _ApplyLeaveScreenState extends State<ApplyLeaveScreen> {
                                   if (leave['is_half_day'])
                                     Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                      decoration: BoxDecoration(color: Colors.orange.withOpacity(0.2), borderRadius: BorderRadius.circular(6)),
+                                      decoration: BoxDecoration(color: Colors.orange.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(6)),
                                       child: const Text('Half Day', style: TextStyle(color: Colors.orange, fontSize: 11, fontWeight: FontWeight.bold)),
                                     ),
                                   if (leave['is_half_day'] && leave['leave_type'] == 'emergency')
@@ -459,7 +532,7 @@ class _ApplyLeaveScreenState extends State<ApplyLeaveScreen> {
                                   if (leave['leave_type'] == 'emergency')
                                     Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                      decoration: BoxDecoration(color: Colors.red.withOpacity(0.2), borderRadius: BorderRadius.circular(6)),
+                                      decoration: BoxDecoration(color: Colors.red.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(6)),
                                       child: const Text('Emergency', style: TextStyle(color: Colors.redAccent, fontSize: 11, fontWeight: FontWeight.bold)),
                                     ),
                                 ],
@@ -471,7 +544,7 @@ class _ApplyLeaveScreenState extends State<ApplyLeaveScreen> {
                                   child: Container(
                                     padding: const EdgeInsets.all(6),
                                     decoration: BoxDecoration(
-                                      color: Colors.red.withOpacity(0.1),
+                                      color: Colors.red.withValues(alpha: 0.1),
                                       borderRadius: BorderRadius.circular(6)
                                     ),
                                     child: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 18),

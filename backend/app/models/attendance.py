@@ -55,24 +55,27 @@ class AttendanceLog(db.Model):
         """Serialize attendance log to dictionary."""
         if self.attendance_mark == "absent":
             status_display = "ABSENT"
-        else:
-            status_display = self.status.upper()
-            if self.action_type == "demo_test":
-                status_display = "DEMO TEST"
-            elif self.status == "success":
-                if self.attendance_mark == "leave":
-                    status_display = "LEAVE"
-                elif self.action_type == "check_in":
-                    status_display = "CHECK-IN SUCCESS"
-                elif self.action_type == "check_out":
-                    if self.attendance_mark == "present":
-                        status_display = "FULL DAY"
-                    elif self.attendance_mark == "half_day":
-                        status_display = "HALF DAY"
-                    else:
-                        status_display = self.attendance_mark.upper().replace("_", " ")
+        elif self.action_type == "demo_test":
+            status_display = "DEMO TEST"
+        elif self.status == "success":
+            if self.attendance_mark == "leave":
+                status_display = "LEAVE"
+            elif self.action_type == "check_in":
+                status_display = "CHECK-IN SUCCESS"
+            elif self.action_type == "check_out":
+                if self.attendance_mark == "present":
+                    status_display = "FULL DAY"
+                elif self.attendance_mark == "half_day":
+                    status_display = "HALF DAY"
                 else:
                     status_display = self.attendance_mark.upper().replace("_", " ")
+            else:
+                status_display = self.attendance_mark.upper().replace("_", " ")
+        else:
+            if self.attendance_mark == "flagged":
+                status_display = "FLAGGED"
+            else:
+                status_display = "FAILED"
 
         res = {
             "id": self.id,

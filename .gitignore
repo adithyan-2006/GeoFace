@@ -77,3 +77,5 @@ teacher_web/.next/
 
 # ── Custom ──────────────────
 insightface-master/
+scratch/
+*.db

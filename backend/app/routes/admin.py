@@ -9,6 +9,7 @@ PATCH  /admin/teachers/<id>       Update teacher (name, active status, encoding)
 DELETE /admin/teachers/<id>       Deactivate teacher
 
 GET    /admin/attendance          Paginated attendance logs (filterable)
+GET    /admin/attendance/export   Download attendance logs as CSV
 GET    /admin/stats               Dashboard statistics
 
 POST   /admin/encode-face         Extract face encoding from a base64 image
@@ -22,7 +23,7 @@ from flask_jwt_extended import create_access_token, jwt_required, get_jwt_identi
 
 from ..extensions import db, bcrypt
 from ..models import Teacher, AttendanceLog, Setting, Admin, AdminLog
-from ..services.face_service import add_face_to_collection
+from ..services.face_service import add_face_to_collection, enroll_face
 import json
 from ..utils.validators import validate_teacher_register_payload
 from ..utils.geofence_store import get_geofence_config, save_geofence_config
@@ -35,6 +36,35 @@ _ADMIN_PREFIX = "admin:"
 
 def _is_admin(identity: str) -> bool:
     return identity.startswith(_ADMIN_PREFIX)
+
+@admin_bp.before_request
+def enforce_single_admin():
+    if request.endpoint == 'admin.admin_login':
+        return
+        
+    try:
+        from flask_jwt_extended import verify_jwt_in_request, get_jwt, get_jwt_identity
+        verify_jwt_in_request(optional=True)
+        identity = get_jwt_identity()
+        if identity and _is_admin(identity):
+            reg_no = identity.replace(_ADMIN_PREFIX, "")
+            admin = Admin.query.filter_by(reg_no=reg_no).first()
+            if not admin or not admin.is_active:
+                return jsonify({"error": "Admin account is deactivated or not found"}), 403
+
+        jwt_data = get_jwt()
+        if jwt_data:
+            session_id = jwt_data.get("session_id")
+            if not session_id:
+                return jsonify({"error": "Session expired or invalid. Please log in again."}), 401
+                
+            from ..extensions import redis_client
+            if redis_client:
+                active = redis_client.get("active_admin_session")
+                if not active or active.decode("utf-8") != session_id:
+                    return jsonify({"error": "Session expired: Another admin has logged in, or you logged in from another device."}), 401
+    except Exception:
+        pass
 
 def log_admin_action(identity: str, action: str, details: str = None):
     try:
@@ -80,11 +110,39 @@ def admin_login():
         return jsonify({"error": "Admin account is deactivated"}), 403
 
     if redis_client:
+        active_reg_no = redis_client.get("active_admin_reg_no")
+        if active_reg_no:
+            active_reg_no = active_reg_no.decode("utf-8")
+            if active_reg_no != admin.reg_no:
+                active_name = redis_client.get("active_admin_name")
+                active_name = active_name.decode("utf-8") if active_name else "Another admin"
+                
+                import uuid, json, datetime as dt
+                alert_id = str(uuid.uuid4())
+                alert_data = {
+                    "admin_name": admin.name,
+                    "admin_reg_no": admin.reg_no,
+                    "timestamp": dt.datetime.now(dt.timezone.utc).isoformat()
+                }
+                # Keep alert for 2 hours (7200 seconds)
+                redis_client.setex(f"admin_intruder_alert:{alert_id}", 7200, json.dumps(alert_data))
+                
+                return jsonify({"error": f"Access Denied: {active_name} is currently using the admin panel. Please wait until they log out."}), 403
+                
         redis_client.delete(rate_key)
+
+    import uuid
+    session_id = str(uuid.uuid4())
+    
+    if redis_client:
+        redis_client.setex("active_admin_session", 18000, session_id)
+        redis_client.setex("active_admin_reg_no", 18000, admin.reg_no)
+        redis_client.setex("active_admin_name", 18000, admin.name)
 
     token = create_access_token(
         identity=f"{_ADMIN_PREFIX}{reg_no}",
         expires_delta=timedelta(hours=5),
+        additional_claims={"session_id": session_id}
     )
     
     # Log successful login
@@ -109,6 +167,30 @@ def get_current_admin():
     if not admin:
         return jsonify({"error": "Admin not found"}), 404
     return jsonify(admin.to_dict()), 200
+
+# ── Admin Logout ─────────────────────────────────────────────────────────────
+
+@admin_bp.route("/logout", methods=["POST"])
+@jwt_required()
+def admin_logout():
+    """POST /admin/logout — clears the active admin session."""
+    identity = get_jwt_identity()
+    if not _is_admin(identity):
+        return jsonify({"error": "Admin access required"}), 403
+        
+    reg_no = identity.replace(_ADMIN_PREFIX, "")
+    
+    from ..extensions import redis_client
+    if redis_client:
+        # Only clear if this admin is the currently active one
+        active_reg_no = redis_client.get("active_admin_reg_no")
+        if active_reg_no and active_reg_no.decode("utf-8") == reg_no:
+            redis_client.delete("active_admin_session")
+            redis_client.delete("active_admin_reg_no")
+            redis_client.delete("active_admin_name")
+            
+    log_admin_action(identity, "LOGOUT", "Admin logged out successfully")
+    return jsonify({"message": "Logged out successfully"}), 200
 
 # ── TOTP Generation ──────────────────────────────────────────────────────────
 
@@ -307,7 +389,9 @@ def resend_teacher_email(teacher_id):
     POST /admin/teachers/<id>/resend_email
     Resends the welcome email (new password generated) to the teacher.
     """
-    verify_admin()
+    identity = get_jwt_identity()
+    if not _is_admin(identity):
+        return jsonify({"error": "Admin access required"}), 403
     teacher = Teacher.query.get(teacher_id)
     if not teacher:
         return jsonify({"error": "Teacher not found"}), 404
@@ -324,17 +408,22 @@ def resend_teacher_email(teacher_id):
     db.session.commit()
 
     # Send the email
-    from ..services.email_service import send_teacher_registration_email
-    send_teacher_registration_email(
-        to_email=teacher.email,
-        name=teacher.full_name,
-        reg_no=teacher.reg_no,
-        password=raw_password,
-        role=teacher.role,
-        department=teacher.department
-    )
-    
-    return jsonify({"message": "Email resent successfully"}), 200
+    from ..services.email_service import send_credentials_email
+    email_sent = False
+    if teacher.email:
+        try:
+            email_sent = send_credentials_email(
+                teacher_email=teacher.email,
+                teacher_name=teacher.full_name,
+                reg_no=teacher.reg_no,
+                raw_password=raw_password
+            )
+        except Exception as mail_err:
+            current_app.logger.warning(f"Failed to resend credentials email to {teacher.email}: {mail_err}")
+            email_sent = False
+
+    msg = "Email resent successfully." if email_sent else f"Password reset to: {raw_password} (Email could not be delivered; check RESEND_API_KEY)."
+    return jsonify({"message": msg, "temporary_password": raw_password}), 200
 
 @admin_bp.route("/teachers", methods=["GET"])
 @jwt_required()
@@ -542,11 +631,15 @@ def register_teacher():
     # Send Credentials Email
     email_sent = False
     if not email.endswith("@geoface.local"):
-        from ..services.email_service import send_credentials_email
-        email_sent = send_credentials_email(email, teacher.full_name, reg_no, raw_password)
+        try:
+            from ..services.email_service import send_credentials_email
+            email_sent = send_credentials_email(email, teacher.full_name, reg_no, raw_password)
+        except Exception as mail_err:
+            current_app.logger.warning(f"Failed to send credentials email to {email}: {mail_err}")
+            email_sent = False
 
     return jsonify({
-        "message": "Teacher registered successfully. Credentials emailed." if email_sent else ("Teacher registered successfully." if email.endswith("@geoface.local") else "Teacher registered successfully. Email not configured or failed."), 
+        "message": "Teacher registered successfully. Credentials emailed." if email_sent else "Teacher registered successfully.", 
         "teacher": teacher.to_dict()
     }), 201
 
@@ -751,7 +844,11 @@ def get_attendance():
     action_type_filter = request.args.get("action_type")
     attendance_mark_filter = request.args.get("attendance_mark")
 
-    query = AttendanceLog.query
+    from sqlalchemy import or_
+    query = AttendanceLog.query.filter(
+        or_(AttendanceLog.action_type.is_(None), AttendanceLog.action_type != "demo_test"),
+        or_(AttendanceLog.reason.is_(None), ~AttendanceLog.reason.contains("Demo")),
+    )
 
     if status_filter in ("success", "failure"):
         query = query.filter(AttendanceLog.status == status_filter)
@@ -769,7 +866,7 @@ def get_attendance():
     elif action_type_filter == "who_is_in":
         # Show teachers whose last successful log TODAY is a check_in
         from sqlalchemy import func
-        today_start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+        today_start = _get_local_midnight_utc()
         
         last_log_sub = db.session.query(
             AttendanceLog.teacher_id,
@@ -787,12 +884,15 @@ def get_attendance():
 
     teacher_joined = False
 
-    # Exclude Demo Mode and Auto-marked absent by default so pagination works correctly
+    # Exclude Demo Mode, demo_test action types, and Auto-marked absent
+    from sqlalchemy import or_
+    query = query.filter(
+        or_(AttendanceLog.action_type.is_(None), AttendanceLog.action_type != "demo_test"),
+        or_(AttendanceLog.reason.is_(None), ~AttendanceLog.reason.contains("Demo")),
+    )
     exclude_system = request.args.get("exclude_system", "true").lower() == "true"
     if exclude_system:
-        from sqlalchemy import or_
         query = query.filter(
-            or_(AttendanceLog.reason.is_(None), ~AttendanceLog.reason.contains("Demo Mode")),
             or_(AttendanceLog.reason.is_(None), ~AttendanceLog.reason.contains("Auto-marked absent"))
         )
 
@@ -827,6 +927,104 @@ def get_attendance():
         "pages": paginated.pages,
     }), 200
 
+
+
+
+# -- Export Attendance Logs as CSV -------------------------------------------
+
+@admin_bp.route("/attendance/export", methods=["GET"])
+@jwt_required()
+def export_attendance_csv():
+    """GET /admin/attendance/export -- download filtered attendance logs as a CSV file."""
+    if not _is_admin(get_jwt_identity()):
+        return jsonify({"error": "Admin access required"}), 403
+
+    import csv
+    import io
+    from flask import Response
+
+    status_filter = request.args.get("status")
+    teacher_filter = request.args.get("teacher_id")
+    date_from = request.args.get("date_from")
+    date_to = request.args.get("date_to")
+    reg_no_filter = request.args.get("reg_no")
+    action_type_filter = request.args.get("action_type")
+    attendance_mark_filter = request.args.get("attendance_mark")
+
+    from sqlalchemy import or_
+    query = AttendanceLog.query.filter(
+        or_(AttendanceLog.action_type.is_(None), AttendanceLog.action_type != "demo_test"),
+        or_(AttendanceLog.reason.is_(None), ~AttendanceLog.reason.contains("Demo")),
+    )
+
+    if status_filter in ("success", "failure"):
+        query = query.filter(AttendanceLog.status == status_filter)
+    if attendance_mark_filter in ("present", "half_day", "absent", "flagged"):
+        query = query.filter(AttendanceLog.attendance_mark == attendance_mark_filter)
+    if teacher_filter:
+        query = query.filter(AttendanceLog.teacher_id == teacher_filter)
+    if date_from:
+        try:
+            query = query.filter(AttendanceLog.timestamp >= datetime.fromisoformat(date_from.replace("Z", "+00:00")))
+        except ValueError:
+            return jsonify({"error": "Invalid date_from format"}), 400
+    if date_to:
+        try:
+            query = query.filter(AttendanceLog.timestamp <= datetime.fromisoformat(date_to.replace("Z", "+00:00")))
+        except ValueError:
+            return jsonify({"error": "Invalid date_to format"}), 400
+
+    if action_type_filter in ("check_in", "check_out"):
+        query = query.filter(AttendanceLog.action_type == action_type_filter)
+
+    if reg_no_filter:
+        from ..models import Teacher as TeacherModel
+        query = query.join(TeacherModel, AttendanceLog.teacher_id == TeacherModel.teacher_id)
+        query = query.filter(TeacherModel.reg_no.ilike("%" + reg_no_filter + "%"))
+
+    query = query.order_by(AttendanceLog.timestamp.desc())
+
+    # Cap export at 10,000 rows to avoid memory issues
+    logs = query.limit(10000).all()
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+
+    # Header row
+    writer.writerow([
+        "Log ID", "Reg No", "Teacher Name", "Department",
+        "Timestamp (UTC)", "Action Type", "Status",
+        "Attendance Mark", "Latitude", "Longitude", "Reason"
+    ])
+
+    for log in logs:
+        teacher = log.teacher
+        writer.writerow([
+            log.id,
+            teacher.reg_no if teacher else "",
+            teacher.full_name if teacher else "",
+            teacher.department if teacher else "",
+            log.timestamp.strftime("%Y-%m-%d %H:%M:%S") if log.timestamp else "",
+            log.action_type or "",
+            log.status or "",
+            log.attendance_mark or "",
+            log.latitude if log.latitude is not None else "",
+            log.longitude if log.longitude is not None else "",
+            log.reason or "",
+        ])
+
+    csv_data = output.getvalue()
+    output.close()
+
+    filename = "attendance_logs_" + datetime.utcnow().strftime("%Y-%m-%d") + ".csv"
+    return Response(
+        csv_data,
+        mimetype="text/csv",
+        headers={
+            "Content-Disposition": "attachment; filename=" + filename,
+            "Content-Type": "text/csv; charset=utf-8",
+        }
+    )
 
 # ── Monthly Attendance Report ───────────────────────────────────────────────
 
@@ -935,22 +1133,37 @@ def get_stats():
     if not _is_admin(get_jwt_identity()):
         return jsonify({"error": "Admin access required"}), 403
 
-    today_start = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+    today_start = _get_local_midnight_utc()
 
     total_teachers = Teacher.query.filter_by(is_active=True).count()
     inactive_teachers = Teacher.query.filter_by(is_active=False).count()
-    total_logs = AttendanceLog.query.count()
+    total_logs = AttendanceLog.query.filter(
+        db.or_(AttendanceLog.action_type != "demo_test", AttendanceLog.action_type == None),
+        db.or_(AttendanceLog.reason == None, 
+               db.and_(~AttendanceLog.reason.ilike("%Demo Mode%"), ~AttendanceLog.reason.ilike("%Auto-Mark%")))
+    ).count()
     today_success = AttendanceLog.query.filter(
         AttendanceLog.timestamp >= today_start,
         AttendanceLog.status == "success",
+        db.or_(AttendanceLog.action_type != "demo_test", AttendanceLog.action_type == None),
+        db.or_(AttendanceLog.reason == None, 
+               db.and_(~AttendanceLog.reason.ilike("%Demo Mode%"), ~AttendanceLog.reason.ilike("%Auto-Mark%")))
     ).count()
     today_failure = AttendanceLog.query.filter(
         AttendanceLog.timestamp >= today_start,
         AttendanceLog.status == "failure",
+        db.or_(AttendanceLog.action_type != "demo_test", AttendanceLog.action_type == None),
+        db.or_(AttendanceLog.reason == None, 
+               db.and_(~AttendanceLog.reason.ilike("%Demo Mode%"), ~AttendanceLog.reason.ilike("%Auto-Mark%")))
     ).count()
 
     # Overall success rate
-    total_success = AttendanceLog.query.filter_by(status="success").count()
+    total_success = AttendanceLog.query.filter(
+        AttendanceLog.status == "success",
+        db.or_(AttendanceLog.action_type != "demo_test", AttendanceLog.action_type == None),
+        db.or_(AttendanceLog.reason == None, 
+               db.and_(~AttendanceLog.reason.ilike("%Demo Mode%"), ~AttendanceLog.reason.ilike("%Auto-Mark%")))
+    ).count()
     success_rate = round(total_success / total_logs * 100, 1) if total_logs > 0 else 0.0
 
     # Failure breakdown by stage
@@ -961,6 +1174,8 @@ def get_stats():
             func.count(AttendanceLog.id).label("count"),
         )
         .filter(AttendanceLog.status == "failure")
+        .filter(db.or_(AttendanceLog.action_type != "demo_test", AttendanceLog.action_type == None))
+        .filter(db.or_(AttendanceLog.reason == None, ~AttendanceLog.reason.ilike("%Demo Mode%")))
         .group_by(AttendanceLog.failure_stage)
         .all()
     )
@@ -972,46 +1187,57 @@ def get_stats():
         AttendanceLog.timestamp >= yesterday_start,
         AttendanceLog.timestamp < today_start,
         AttendanceLog.status == "success",
+        db.or_(AttendanceLog.action_type != "demo_test", AttendanceLog.action_type == None),
+        db.or_(AttendanceLog.reason == None, 
+               db.and_(~AttendanceLog.reason.ilike("%Demo Mode%"), ~AttendanceLog.reason.ilike("%Auto-Mark%")))
     ).count()
 
     yesterday_failure = AttendanceLog.query.filter(
         AttendanceLog.timestamp >= yesterday_start,
         AttendanceLog.timestamp < today_start,
         AttendanceLog.status == "failure",
+        db.or_(AttendanceLog.action_type != "demo_test", AttendanceLog.action_type == None),
+        db.or_(AttendanceLog.reason == None, 
+               db.and_(~AttendanceLog.reason.ilike("%Demo Mode%"), ~AttendanceLog.reason.ilike("%Auto-Mark%")))
     ).count()
     
     yesterday_total = yesterday_success + yesterday_failure
     yesterday_rate = round(yesterday_success / yesterday_total * 100, 1) if yesterday_total > 0 else 0.0
     
     # Current month trend for sparklines and chart
-    from sqlalchemy import cast, Date
     import calendar
+    from datetime import timezone
     
-    year, month = today_start.year, today_start.month
+    local_now = datetime.now().astimezone()
+    year, month = local_now.year, local_now.month
     days_in_month = calendar.monthrange(year, month)[1]
-    trend_start = today_start.replace(day=1)
     
-    trend_data_query = (
-        db.session.query(
-            cast(AttendanceLog.timestamp, Date).label('date'),
-            AttendanceLog.status,
-            func.count(AttendanceLog.id).label('count')
-        )
+    # Calculate trend_start in UTC for DB filtering (Midnight of the 1st day of local month)
+    trend_start_local = local_now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    trend_start = trend_start_local.astimezone(timezone.utc).replace(tzinfo=None)
+    
+    # Fetch raw logs for the month
+    raw_logs = (
+        db.session.query(AttendanceLog.timestamp, AttendanceLog.status)
         .filter(AttendanceLog.timestamp >= trend_start)
-        .filter(db.or_(AttendanceLog.reason == None, ~AttendanceLog.reason.ilike("%Auto-Mark%")))
-        .group_by(cast(AttendanceLog.timestamp, Date), AttendanceLog.status)
+        .filter(db.or_(AttendanceLog.action_type != "demo_test", AttendanceLog.action_type == None))
+        .filter(db.or_(AttendanceLog.reason == None, 
+                       db.and_(~AttendanceLog.reason.ilike("%Auto-Mark%"), 
+                               ~AttendanceLog.reason.ilike("%Demo Mode%"))))
         .all()
     )
     
     trend = {}
     for i in range(days_in_month):
-        d = (trend_start + timedelta(days=i)).date()
+        d = (trend_start_local + timedelta(days=i)).date()
         trend[str(d)] = {"success": 0, "failure": 0}
         
-    for row in trend_data_query:
-        d_str = str(row.date)
+    for log in raw_logs:
+        log_utc = log.timestamp.replace(tzinfo=timezone.utc)
+        log_local_date = log_utc.astimezone().date()
+        d_str = str(log_local_date)
         if d_str in trend:
-            trend[d_str][row.status] = row.count
+            trend[d_str][log.status] += 1
             
     success_trend = [trend[k]["success"] for k in sorted(trend.keys())]
     failure_trend = [trend[k]["failure"] for k in sorted(trend.keys())]
@@ -1028,7 +1254,7 @@ def get_stats():
         "yesterday_rate": yesterday_rate,
         "success_trend": success_trend,
         "failure_trend": failure_trend,
-        "trend_month": trend_start.strftime("%B %Y"),
+        "trend_month": trend_start_local.strftime("%B %Y"),
         "trend_days": days_in_month,
         "failure_by_stage": {row.failure_stage or "unknown": row.count for row in stage_breakdown},
         "generated_at": datetime.now(timezone.utc).isoformat(),
@@ -1095,9 +1321,9 @@ def encode_face():
     if not b64_image:
         return jsonify({"error": "image field is required"}), 400
 
-    encoding = add_face_to_collection(b64_image)
-    if not encoding:
-        return jsonify({"error": "No face detected in the provided image"}), 422
+    encoding, err_code, err_msg = enroll_face(b64_image)
+    if err_code or not encoding:
+        return jsonify({"error": err_msg or "No face detected in the provided image"}), 400
 
     return jsonify({
         "encoding": encoding, 
@@ -1107,6 +1333,10 @@ def encode_face():
 
 
 # ── Alert Center ─────────────────────────────────────────────────────────────
+
+def _get_local_midnight_utc() -> datetime:
+    """Returns the UTC datetime corresponding to midnight of the current local day."""
+    return datetime.now().astimezone().replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc).replace(tzinfo=None)
 
 @admin_bp.route("/alerts", methods=["GET"])
 @jwt_required()
@@ -1119,7 +1349,7 @@ def get_alerts():
     from datetime import timedelta, timezone
     
     alerts = []
-    today_start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    today_start = _get_local_midnight_utc()
     twelve_hours_ago = datetime.now(timezone.utc) - timedelta(hours=12)
 
     # 1. Flagged Logs (Legacy)
@@ -1210,6 +1440,33 @@ def get_alerts():
             "log_id": s.id
         })
 
+    # 5. Admin Intruder Alerts (from Redis)
+    from ..extensions import redis_client
+    import json
+    if redis_client:
+        for key in redis_client.scan_iter(match="admin_intruder_alert:*"):
+            try:
+                data_str = redis_client.get(key)
+                if data_str:
+                    alert_data = json.loads(data_str.decode("utf-8"))
+                    # If key is bytes, decode it
+                    key_str = key.decode("utf-8") if isinstance(key, bytes) else key
+                    # Extract UUID for frontend
+                    alert_id = key_str.split(":", 1)[1] if ":" in key_str else key_str
+                    
+                    alerts.append({
+                        "id": f"adminintruder_{alert_id}",
+                        "type": "security_alert",
+                        "title": "Security: Admin Login Blocked",
+                        "description": f"Admin {alert_data.get('admin_name', 'Unknown')} ({alert_data.get('admin_reg_no', '')}) attempted to log in while you were active.",
+                        "teacher_id": alert_data.get('admin_reg_no', ''),
+                        "teacher_name": f"Admin {alert_data.get('admin_name', 'Unknown')}",
+                        "timestamp": alert_data.get("timestamp"),
+                        "can_resolve": True
+                    })
+            except Exception:
+                pass
+
     # Sort alerts by timestamp desc
     alerts.sort(key=lambda x: x['timestamp'], reverse=True)
     
@@ -1236,8 +1493,11 @@ def resolve_alert():
             
             # Find checkout log for the same day and cascade resolution
             from datetime import timezone, datetime
-            today_start = log.timestamp.replace(hour=0, minute=0, second=0, microsecond=0)
-            today_end = today_start.replace(hour=23, minute=59, second=59)
+            # Get local day bounds for the log
+            log_local = log.timestamp.replace(tzinfo=timezone.utc).astimezone()
+            local_midnight = log_local.replace(hour=0, minute=0, second=0, microsecond=0)
+            today_start = local_midnight.astimezone(timezone.utc).replace(tzinfo=None)
+            today_end = (local_midnight.replace(hour=23, minute=59, second=59)).astimezone(timezone.utc).replace(tzinfo=None)
             
             checkout_log = AttendanceLog.query.filter(
                 AttendanceLog.teacher_id == log.teacher_id,
@@ -1297,7 +1557,7 @@ def resolve_alert():
     elif alert_type == "unusual_activity" and teacher_id:
         if action == "dismiss":
             from datetime import timezone, datetime
-            today_start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+            today_start = _get_local_midnight_utc()
             logs = AttendanceLog.query.filter(
                 AttendanceLog.teacher_id == teacher_id,
                 AttendanceLog.status == 'failure',
@@ -1316,6 +1576,14 @@ def resolve_alert():
                 log.is_alert_resolved = True
                 db.session.commit()
                 return jsonify({"message": "Spoof alert dismissed"}), 200
+
+    elif alert_type == "security_alert":
+        if action == "dismiss":
+            from ..extensions import redis_client
+            if redis_client and log_id:
+                alert_uuid = log_id.replace("adminintruder_", "")
+                redis_client.delete(f"admin_intruder_alert:{alert_uuid}")
+                return jsonify({"message": "Security alert dismissed"}), 200
 
     return jsonify({"error": "Invalid resolution payload"}), 400
 
@@ -1485,10 +1753,17 @@ def run_auto_absent_job(app=None):
 
     try:
         now = datetime.now(timezone.utc)
+        today_date = datetime.now().astimezone().date()
 
         # Skip weekends
         if now.weekday() in (5, 6):
             return {"marked": 0, "skipped": 0, "reason": "Weekend — skipped"}
+
+        # Skip public holidays
+        from ..models.holiday import Holiday
+        from ..models.leave import LeaveRequest
+        if Holiday.query.filter_by(date=today_date, is_full_day=True).first():
+            return {"marked": 0, "skipped": 0, "reason": "Public holiday — skipped"}
 
         # Check absent_limit setting
         settings_dict = Setting.get_all()
@@ -1506,7 +1781,7 @@ def run_auto_absent_job(app=None):
             }
 
         # Range: start of today (UTC)
-        today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        today_start = _get_local_midnight_utc()
 
         # Find all active teachers
         active_teachers = Teacher.query.filter_by(is_active=True).all()
@@ -1515,6 +1790,17 @@ def run_auto_absent_job(app=None):
         skipped = 0
 
         for teacher in active_teachers:
+            # Check if teacher is on approved leave today
+            on_leave = LeaveRequest.query.filter(
+                LeaveRequest.teacher_id == teacher.teacher_id,
+                LeaveRequest.status == 'approved',
+                LeaveRequest.start_date <= today_date,
+                LeaveRequest.end_date >= today_date
+            ).first()
+            if on_leave:
+                skipped += 1
+                continue
+
             # Check if any attendance record exists today for this teacher
             existing = AttendanceLog.query.filter(
                 AttendanceLog.teacher_id == teacher.teacher_id,
@@ -1524,6 +1810,14 @@ def run_auto_absent_job(app=None):
             if existing:
                 skipped += 1
                 continue
+                
+            # If teacher was just registered today, don't penalize them for today
+            if teacher.created_at:
+                teacher_created_local = teacher.created_at.replace(tzinfo=timezone.utc).astimezone()
+                teacher_created_start = teacher_created_local.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc).replace(tzinfo=None)
+                if teacher_created_start >= today_start:
+                    skipped += 1
+                    continue
 
             # No record — insert synthetic absent
             absent_log = AttendanceLog(
@@ -1675,8 +1969,9 @@ def get_admin_leaves():
         
     from .verify import calculate_teacher_stats
     from datetime import datetime, timezone
-    now = datetime.now(timezone.utc)
-    month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    local_now = datetime.now().astimezone()
+    month_start_local = local_now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    month_start = month_start_local.astimezone(timezone.utc).replace(tzinfo=None)
         
     result = []
     for l in leaves:
@@ -1754,9 +2049,11 @@ def get_faculty_stats(teacher_id: str):
         return jsonify({"error": "Faculty not found"}), 404
         
     from .verify import calculate_teacher_stats
-    from datetime import datetime, timezone
-    now = datetime.now(timezone.utc)
-    month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    from datetime import datetime, timezone, timedelta
+    
+    local_now = datetime.now().astimezone()
+    month_start_local = local_now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    month_start = month_start_local.astimezone(timezone.utc).replace(tzinfo=None)
     
     stats = calculate_teacher_stats(teacher_id, month_start, is_sem=False)
     leaves_this_month = stats.get('approved_full_leaves', 0) + stats.get('approved_half_leaves', 0)
@@ -1764,8 +2061,7 @@ def get_faculty_stats(teacher_id: str):
     
     # Calculate today's status
     from ..models import AttendanceLog, LeaveRequest
-    from datetime import timedelta
-    today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    today_start = _get_local_midnight_utc()
     today_end = today_start + timedelta(days=1)
     
     today_status = "Not Checked In"

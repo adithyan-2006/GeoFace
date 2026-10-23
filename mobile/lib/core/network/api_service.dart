@@ -111,7 +111,11 @@ class ApiService {
       if (demoLat != null) body['demo_lat'] = demoLat;
       if (demoLng != null) body['demo_lng'] = demoLng;
       if (demoRadius != null) body['demo_radius'] = demoRadius;
-      if (bypassLimits) body['bypass_limits'] = true;
+      if (bypassLimits) {
+        body['bypass_limits'] = true;
+        body['is_demo'] = true;
+        body['demo_mode'] = true;
+      }
       if (checkpointId != null) body['checkpoint_id'] = checkpointId;
 
       final response = await http
@@ -129,6 +133,26 @@ class ApiService {
       return ApiResponse.error('Verification timed out. Please retry.');
     } catch (e) {
       return ApiResponse.error('Unexpected error: $e');
+    }
+  }
+
+  /// POST /verify/pre-check
+  /// Fast real-time quality check: lighting, single face detection, centering, and frontal pose.
+  Future<ApiResponse> preCheckFace(String base64Image) async {
+    try {
+      final token = await _getToken();
+      final body = {'frame': base64Image};
+      final response = await http
+          .post(
+            Uri.parse('${ApiConstants.baseUrl}/verify/pre-check'),
+            headers: _baseHeaders(auth: token != null, token: token),
+            body: jsonEncode(body),
+          )
+          .timeout(const Duration(seconds: 4));
+
+      return _parse(response);
+    } catch (e) {
+      return ApiResponse.error('Pre-check error: $e');
     }
   }
 

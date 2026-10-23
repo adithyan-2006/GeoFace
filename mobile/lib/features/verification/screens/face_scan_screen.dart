@@ -1,8 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:camera/camera.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
@@ -30,7 +29,8 @@ class _FaceScanScreenState extends State<FaceScanScreen>
 
   bool _cameraReady = false;
   bool _hasShownResult = false;
-  bool _isAnalyzing = false;
+  bool _isCapturing = false;
+  bool _isFrameAnalyzing = false;
 
   @override
   void initState() {
@@ -47,21 +47,28 @@ class _FaceScanScreenState extends State<FaceScanScreen>
       vsync: this,
       duration: const Duration(milliseconds: 800),
     );
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (mounted) {
         final provider = context.read<VerificationProvider>();
         provider.reset();
         if (provider.history.isEmpty) {
-          provider.fetchHistory();
+          await provider.fetchHistory();
         }
+        if (!mounted) return;
         _checkController.forward();
+        // Camera opens live viewfinder in circle immediately, and starts live quality check
+        await provider.initCamera();
+        if (mounted) {
+          setState(() => _cameraReady = true);
+          _startRealTimeAnalysis();
+        }
       }
     });
   }
 
   @override
   void dispose() {
-    _analysisTimer?.cancel();
+    _stopRealTimeAnalysis();
     _scanLineController.dispose();
     _pulseController.dispose();
     _checkController.dispose();
@@ -78,41 +85,44 @@ class _FaceScanScreenState extends State<FaceScanScreen>
     _faceService.init();
     _faceService.reset();
 
-    _analysisTimer = Timer.periodic(const Duration(milliseconds: 400), (_) async {
-      if (!mounted || provider.isBusy) return;
+    _stopRealTimeAnalysis();
+    _analysisTimer = Timer.periodic(const Duration(milliseconds: 600), (_) async {
+      if (!mounted || provider.isBusy || _isCapturing) return;
+      if (_isFrameAnalyzing) return;
+      _isFrameAnalyzing = true;
 
-      if (kIsWeb) {
-        // Web simulation since startImageStream is natively unsupported on browsers
-        if (mounted) {
-          setState(() => _scanStatus = const FaceScanStatus(
-              faceDetected: true, goodLighting: true, faceCentered: true));
-          if (_isAnalyzing && !provider.isBusy) {
-            setState(() => _isAnalyzing = false);
-            _beginCapture(provider);
-          }
-        }
-        return;
-      }
-
-      if (cam.value.isStreamingImages) return;
       try {
-        await cam.startImageStream((image) async {
-          await cam.stopImageStream();
-          if (!mounted) return;
-          final desc = provider.cameraDescription;
-          if (desc == null) return;
-          final status = await _faceService.analyze(image, desc);
-          if (mounted) {
-            setState(() => _scanStatus = status);
-
-            if (status.allGood && _isAnalyzing && !provider.isBusy) {
-              _faceService.reset(); // clear stability counter for next scan
-              setState(() => _isAnalyzing = false);
-              _beginCapture(provider);
+        final currentCam = provider.cameraController;
+        if (currentCam != null && currentCam.value.isInitialized && !_isCapturing) {
+          if (kIsWeb) {
+            final xFile = await currentCam.takePicture();
+            if (!mounted || _isCapturing || provider.isBusy) return;
+            final bytes = await xFile.readAsBytes();
+            final b64 = base64Encode(bytes);
+            final status = await _faceService.analyzeWebBase64(b64);
+            if (mounted && !_isCapturing) {
+              setState(() => _scanStatus = status);
+            }
+          } else {
+            if (!currentCam.value.isStreamingImages) {
+              await currentCam.startImageStream((image) async {
+                await currentCam.stopImageStream();
+                if (!mounted || _isCapturing) return;
+                final desc = provider.cameraDescription;
+                if (desc == null) return;
+                final status = await _faceService.analyze(image, desc);
+                if (mounted && !_isCapturing) {
+                  setState(() => _scanStatus = status);
+                }
+              });
             }
           }
-        });
-      } catch (_) {}
+        }
+      } catch (e) {
+        debugPrint('[LiveFaceAnalysis] $e');
+      } finally {
+        _isFrameAnalyzing = false;
+      }
     });
   }
 
@@ -129,51 +139,108 @@ class _FaceScanScreenState extends State<FaceScanScreen>
   }
 
   Future<void> _onStartScan() async {
-    if (_hasShownResult) return;
+    if (_hasShownResult || _isCapturing) return;
     final provider = context.read<VerificationProvider>();
 
-    if (provider.isTooLate()) {
+    final isDemo = provider.isDemoMode || provider.bypassLimits;
+    final isAbsentToday = provider.isAbsentToday || provider.nextAction == 'absent';
+    final isAbsentLocked = !isDemo &&
+        (isAbsentToday ||
+            (provider.isTooLate() &&
+                provider.nextAction != 'check_out' &&
+                provider.nextAction != 'completed'));
+    final isEarlyLocked = !isDemo &&
+        !isAbsentToday &&
+        provider.isTooEarly() &&
+        provider.nextAction != 'check_out' &&
+        provider.nextAction != 'completed';
+    final isCompleted = !isDemo &&
+        (provider.isCompletedToday || provider.nextAction == 'completed' || isAbsentToday);
+
+    if (!isDemo) {
+      if (isAbsentLocked || isCompleted) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(
+            isAbsentLocked
+                ? "Shift Closed — You are marked Absent for today."
+                : "Shift Completed for today.",
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white),
+          ),
+          backgroundColor: const Color(0xFFDC2626),
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          duration: const Duration(seconds: 3),
+        ));
+        return;
+      }
+
+      if (isEarlyLocked) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: const Text(
+            "Too early to check in. Please wait until 20 mins before class.",
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white),
+          ),
+          backgroundColor: const Color(0xFFDC2626),
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          duration: const Duration(seconds: 3),
+        ));
+        return;
+      }
+    }
+
+    // Safety gate: Check if face is detected in camera view
+    if (!_scanStatus.faceDetected) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text("You are too late. You have been marked as Absent."),
-        backgroundColor: Colors.redAccent,
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: const Row(
+          children: [
+            Icon(Icons.face_retouching_natural_outlined, color: Colors.white, size: 18),
+            SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                "No face detected in camera view. Please align your face inside the circle.",
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white),
+              ),
+            ),
+          ],
+        ),
+        backgroundColor: const Color(0xFFF59E0B),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        duration: const Duration(seconds: 3),
       ));
       return;
     }
 
-    if (provider.isTooEarly()) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text("Too early to check in. Please wait until 20 mins before class."),
-        backgroundColor: Colors.redAccent,
-      ));
-      return;
-    }
+    setState(() => _isCapturing = true);
+    _stopRealTimeAnalysis();
+    _analysisTimer = null;
 
-    setState(() {
-      _isAnalyzing = true;
-      _scanStatus = const FaceScanStatus();
-    });
-
-    await provider.initCamera();
-    if (!mounted) return;
-    setState(() => _cameraReady = true);
-    
-    _startRealTimeAnalysis();
+    _beginCapture(provider);
   }
 
   Future<void> _beginCapture(VerificationProvider provider) async {
     _scanLineController.repeat(reverse: true);
     _pulseController.repeat(reverse: true);
 
-    await provider.startVerification();
+    try {
+      await provider.startVerification();
+    } finally {
+      if (mounted) {
+        setState(() => _isCapturing = false);
+      }
+    }
+
     if (!mounted) return;
 
-    _stopRealTimeAnalysis();
-    await provider.disposeCamera();
     _scanLineController.stop();
     _pulseController.stop();
-    if (mounted) setState(() => _cameraReady = false);
 
     if (provider.result?.contactSupport != null) {
       _hasShownResult = true;
@@ -181,15 +248,54 @@ class _FaceScanScreenState extends State<FaceScanScreen>
       _showSupportDialog(provider.result!.contactSupport!,
           message: 'You have exceeded the maximum attempts. Please reach out to our team:');
     } else {
-      if (!mounted) return;
       final isSuccess = provider.status == VerificationStatus.success;
+      final msg = provider.statusMessage.isNotEmpty
+          ? provider.statusMessage
+          : (isSuccess ? "Verification successful!" : "Verification failed.");
+
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(provider.statusMessage),
-        backgroundColor: isSuccess ? Colors.green : Colors.redAccent,
+        content: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Icon(
+              isSuccess ? Icons.check_circle_rounded : Icons.cancel_outlined,
+              color: Colors.white,
+              size: 18,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                msg,
+                maxLines: 4,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12.0,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white,
+                  height: 1.3,
+                ),
+              ),
+            ),
+          ],
+        ),
+        backgroundColor: isSuccess ? const Color(0xFF10B981) : const Color(0xFFDC2626),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        duration: const Duration(seconds: 4),
       ));
+
       if (isSuccess && mounted) {
-        await Future.delayed(const Duration(seconds: 2));
+        await Future.delayed(const Duration(milliseconds: 1200));
         if (mounted) Navigator.pop(context);
+      } else if (!isSuccess && mounted) {
+        // Resume live camera and quality stream
+        await provider.initCamera();
+        if (mounted) {
+          setState(() => _cameraReady = true);
+          _startRealTimeAnalysis();
+        }
       }
     }
   }
@@ -263,31 +369,44 @@ class _FaceScanScreenState extends State<FaceScanScreen>
     final isRecording = provider.status == VerificationStatus.recording;
     final isUploading = provider.status == VerificationStatus.uploading;
     final isSuccess = provider.status == VerificationStatus.success;
-    final isCompleted = !provider.bypassLimits && provider.nextAction == 'completed';
-    final isAbsentLocked = !provider.bypassLimits &&
-        provider.isTooLate() &&
-        provider.nextAction != 'check_out' &&
-        provider.nextAction != 'completed';
-    final isEarlyLocked = !provider.bypassLimits &&
+    final isDemo = provider.isDemoMode || provider.bypassLimits;
+    final isAbsentToday = provider.isAbsentToday || provider.nextAction == 'absent';
+    final isAbsentLocked = !isDemo &&
+        (isAbsentToday ||
+            (provider.isTooLate() &&
+                provider.nextAction != 'check_out' &&
+                provider.nextAction != 'completed'));
+    final isEarlyLocked = !isDemo &&
+        !isAbsentToday &&
         provider.isTooEarly() &&
         provider.nextAction != 'check_out' &&
         provider.nextAction != 'completed';
+    final isCompleted = !isDemo &&
+        (provider.isCompletedToday || provider.nextAction == 'completed' || isAbsentToday);
 
-    final modeLabel = isCompleted
-        ? 'Completed Today'
-        : isEarlyLocked 
-            ? 'Check In Locked' 
-            : (provider.nextAction == 'check_in' ? 'Check In Mode' : 'Check Out Mode');
-    final modeColor = isCompleted
-        ? const Color(0xFF10B981)
-        : isEarlyLocked
-            ? const Color(0xFF9CA3AF)
-            : (provider.nextAction == 'check_in'
-                ? const Color(0xFF7C3AED)
-                : const Color(0xFFEF4444));
+    final modeLabel = (provider.isDemoMode || provider.bypassLimits)
+        ? 'Demo Scan'
+        : (isAbsentLocked
+            ? 'Shift Closed (Absent)'
+            : isCompleted
+                ? 'Completed Today'
+                : isEarlyLocked 
+                    ? 'Check In Locked' 
+                    : (provider.nextAction == 'check_in' ? 'Check In Mode' : 'Check Out Mode'));
+    final modeColor = (provider.isDemoMode || provider.bypassLimits)
+        ? const Color(0xFF8B5CF6)
+        : (isAbsentLocked
+            ? const Color(0xFFEF4444)
+            : isCompleted
+                ? const Color(0xFF10B981)
+                : isEarlyLocked
+                    ? const Color(0xFF9CA3AF)
+                    : (provider.nextAction == 'check_in'
+                        ? const Color(0xFF7C3AED)
+                        : const Color(0xFFEF4444)));
 
     final lastScan = provider.history.isNotEmpty
-        ? 'Today, ' + DateFormat('hh:mm a').format(provider.history.first.timestamp.toLocal())
+        ? 'Today, ${DateFormat('hh:mm a').format(provider.history.first.timestamp.toLocal())}'
         : 'No scans today';
 
     return Scaffold(
@@ -346,13 +465,13 @@ class _FaceScanScreenState extends State<FaceScanScreen>
             Expanded(
               child: Column(
                 children: [
-                  _buildScannerCircle(provider, isRecording, isSuccess),
+                  _buildScannerCircle(provider, isRecording, isSuccess, isAbsentLocked, isCompleted),
                   const SizedBox(height: 18),
-                  _buildStatusPill(provider, isRecording, isUploading, isSuccess),
+                  _buildStatusPill(provider, isRecording, isUploading, isSuccess, isAbsentLocked, isEarlyLocked, isCompleted),
                   const SizedBox(height: 16),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: _buildChecklist(isRecording || _isAnalyzing),
+                    child: _buildChecklist(_cameraReady),
                   ),
                   const Spacer(),
                   Padding(
@@ -374,8 +493,18 @@ class _FaceScanScreenState extends State<FaceScanScreen>
 
   // ── Scanner Circle (280px) ────────────────────────────────────────────────
   Widget _buildScannerCircle(VerificationProvider provider,
-      bool isRecording, bool isSuccess) {
+      bool isRecording, bool isSuccess, bool isAbsentLocked, bool isCompleted) {
     final isFailure = provider.status == VerificationStatus.failure;
+    final circleBorderColor = isSuccess
+        ? const Color(0xFF10B981)
+        : isFailure
+            ? const Color(0xFFEF4444)
+            : isAbsentLocked
+                ? const Color(0xFFEF4444)
+                : isCompleted
+                    ? const Color(0xFF10B981)
+                    : const Color(0xFF7C3AED);
+
     return SizedBox(
       width: 280, height: 280,
       child: Stack(
@@ -404,11 +533,7 @@ class _FaceScanScreenState extends State<FaceScanScreen>
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: isSuccess
-                        ? const Color(0xFF7C3AED)
-                        : isFailure
-                            ? const Color(0xFFEF4444)
-                            : const Color(0xFF7C3AED),
+                    color: circleBorderColor,
                     width: 3,
                   ),
                 ),
@@ -435,13 +560,73 @@ class _FaceScanScreenState extends State<FaceScanScreen>
                           );
                         })
                       else if (isSuccess)
-                        const ColoredBox(color: Color(0xFF190F2E),
+                        const ColoredBox(color: Color(0xFF0D2818),
                           child: Center(child: Icon(Icons.check_circle,
-                              color: Color(0xFF7C3AED), size: 100)))
+                              color: Color(0xFF10B981), size: 100)))
                       else if (isFailure)
                         const ColoredBox(color: Color(0xFF2D0D0D),
                           child: Center(child: Icon(Icons.cancel,
                               color: Color(0xFFEF4444), size: 100)))
+                      else if (isAbsentLocked)
+                        ColoredBox(
+                          color: const Color(0xFF1F1115),
+                          child: Center(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(Icons.event_busy_rounded,
+                                    color: Color(0xFFEF4444), size: 68),
+                                const SizedBox(height: 12),
+                                const Text(
+                                  'Shift Closed',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Marked Absent Today',
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.6),
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        )
+                      else if (isCompleted)
+                        ColoredBox(
+                          color: const Color(0xFF0D1F17),
+                          child: Center(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(Icons.check_circle_rounded,
+                                    color: Color(0xFF10B981), size: 68),
+                                const SizedBox(height: 12),
+                                const Text(
+                                  'Completed Today',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Shift Finished',
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.6),
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        )
                       else
                         ColoredBox(
                           color: Colors.black,
@@ -528,44 +713,102 @@ class _FaceScanScreenState extends State<FaceScanScreen>
   }
 
   // ── Status Pill ───────────────────────────────────────────────────────────
-  Widget _buildStatusPill(VerificationProvider provider, bool isRecording,
-      bool isUploading, bool isSuccess) {
-    final isFailure = provider.status == VerificationStatus.failure;
-    String text; IconData icon; Color color;
-    if (isRecording) {
-      text = 'Scanning...'; icon = Icons.graphic_eq_rounded;
-      color = const Color(0xFF7C3AED);
-    } else if (isUploading) {
-      text = 'Processing...'; icon = Icons.cloud_upload_outlined;
-      color = const Color(0xFF7C3AED);
-    } else if (isSuccess) {
-      text = 'Verified ✓'; icon = Icons.check_circle_outline;
-      color = const Color(0xFF7C3AED);
-    } else if (isFailure) {
-      text = 'Scan Failed'; icon = Icons.error_outline;
+  Widget _buildStatusPill(
+      VerificationProvider provider,
+      bool isRecording,
+      bool isUploading,
+      bool isSuccess,
+      bool isAbsentLocked,
+      bool isEarlyLocked,
+      bool isCompleted) {
+    String text;
+    IconData icon;
+    Color color;
+
+    if (isAbsentLocked) {
+      text = 'Shift Closed — Marked Absent';
+      icon = Icons.block_rounded;
       color = const Color(0xFFEF4444);
+    } else if (isCompleted) {
+      text = 'Shift Completed for Today';
+      icon = Icons.check_circle_rounded;
+      color = const Color(0xFF10B981);
+    } else if (isEarlyLocked) {
+      text = 'Too Early to Check In';
+      icon = Icons.lock_clock_rounded;
+      color = const Color(0xFF9CA3AF);
+    } else if (isSuccess) {
+      text = 'Attendance Verified ✓';
+      icon = Icons.check_circle_rounded;
+      color = const Color(0xFF10B981);
+    } else if (isUploading) {
+      text = 'Verifying with server…';
+      icon = Icons.cloud_upload_outlined;
+      color = const Color(0xFF8B5CF6);
+    } else if (isRecording || _isCapturing) {
+      text = 'Capturing facial frames…';
+      icon = Icons.camera_alt_outlined;
+      color = const Color(0xFF7C3AED);
+    } else if (_scanStatus.allGood) {
+      final isDemo = provider.isDemoMode || provider.bypassLimits;
+      text = isDemo ? 'Face aligned ✓ Ready for Demo Scan' : 'Face aligned ✓ Ready to Scan';
+      icon = Icons.check_circle_outline_rounded;
+      color = const Color(0xFF10B981);
+    } else if (!_scanStatus.faceDetected) {
+      text = 'Position face inside the circle';
+      icon = Icons.face_retouching_natural;
+      color = const Color(0xFFF59E0B);
+    } else if (!_scanStatus.goodLighting) {
+      text = 'Too dark — move to brighter area';
+      icon = Icons.wb_sunny_rounded;
+      color = const Color(0xFFF59E0B);
+    } else if (!_scanStatus.faceCentered) {
+      text = 'Center face in circle';
+      icon = Icons.center_focus_strong_rounded;
+      color = const Color(0xFFF59E0B);
     } else {
-      text = 'Tap Start to scan'; icon = Icons.center_focus_strong_rounded;
-      color = Colors.white54;
+      final isDemo = provider.isDemoMode || provider.bypassLimits;
+      text = _scanStatus.hint ?? (isDemo ? 'Ready · Tap Demo Scan below' : 'Ready · Tap to Scan');
+      icon = Icons.camera_alt_rounded;
+      color = const Color(0xFF8B5CF6);
     }
 
     return AnimatedBuilder(
       animation: _pulseController,
       builder: (context, _) {
-        final p = isRecording ? _pulseController.value : 0.0;
+        final p = (isRecording || _isCapturing || (_cameraReady && _scanStatus.allGood))
+            ? _pulseController.value
+            : 0.0;
         return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
+          constraints: const BoxConstraints(maxWidth: 320),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
           decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.10 + 0.06 * p),
-            borderRadius: BorderRadius.circular(30),
-            border: Border.all(color: color.withValues(alpha: 0.25 + 0.2 * p)),
+            color: color.withValues(alpha: 0.12 + 0.06 * p),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: color.withValues(alpha: 0.35 + 0.2 * p)),
           ),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(icon, color: color, size: 16),
-            const SizedBox(width: 8),
-            Text(text, style: TextStyle(fontSize: 14,
-                fontWeight: FontWeight.w600, color: color)),
-          ]),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, color: color, size: 14),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  text,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: color,
+                    height: 1.25,
+                  ),
+                ),
+              ),
+            ],
+          ),
         );
       },
     );
@@ -573,15 +816,6 @@ class _FaceScanScreenState extends State<FaceScanScreen>
 
   // ── Checklist (real-time status) ──────────────────────────────────────────
   Widget _buildChecklist(bool isScanning) {
-    // Show a stability progress hint when all individual checks pass but
-    // the 3-frame gate hasn't accumulated yet.
-    final stable = _faceService.consecutivePassing;
-    final showStabilityHint = isScanning &&
-        _scanStatus.faceDetected &&
-        _scanStatus.goodLighting &&
-        _scanStatus.faceCentered == false &&
-        stable > 0;
-
     return Column(
       children: [
         Container(
@@ -596,7 +830,7 @@ class _FaceScanScreenState extends State<FaceScanScreen>
                 icon: Icons.face_retouching_natural_outlined,
                 label: 'Face detected',
                 sublabel: _scanStatus.hint ?? 'Position your full face in the circle',
-                ok: isScanning ? _scanStatus.faceDetected : null,
+                ok: _cameraReady ? _scanStatus.faceDetected : null,
                 index: 0,
                 isLast: false,
               ),
@@ -604,49 +838,21 @@ class _FaceScanScreenState extends State<FaceScanScreen>
                 icon: Icons.wb_sunny_outlined,
                 label: 'Good lighting',
                 sublabel: 'Move to a brighter, evenly-lit area',
-                ok: isScanning ? _scanStatus.goodLighting : null,
+                ok: _cameraReady ? _scanStatus.goodLighting : null,
                 index: 1,
                 isLast: false,
               ),
               _buildCheckRow(
                 icon: Icons.person_outline_rounded,
                 label: 'Face centered',
-                sublabel: 'Keep your face centred and upright',
-                ok: isScanning ? _scanStatus.faceCentered : null,
+                sublabel: 'Keep your face centred in circle',
+                ok: _cameraReady ? _scanStatus.faceCentered : null,
                 index: 2,
                 isLast: true,
               ),
             ],
           ),
         ),
-        if (showStabilityHint)
-          Padding(
-            padding: const EdgeInsets.only(top: 10),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF59E0B).withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                    color: const Color(0xFFF59E0B).withValues(alpha: 0.35)),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.timer_outlined,
-                      color: Color(0xFFF59E0B), size: 14),
-                  const SizedBox(width: 6),
-                  Text(
-                    'Hold steady… ($stable/${FaceScanService.stabilityRequired})',
-                    style: const TextStyle(
-                        color: Color(0xFFF59E0B),
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600),
-                  ),
-                ],
-              ),
-            ),
-          ),
       ],
     );
   }
@@ -669,9 +875,9 @@ class _FaceScanScreenState extends State<FaceScanScreen>
       statusColor = Colors.white24;
       statusIcon = Icons.radio_button_unchecked_rounded;
     } else if (ok) {
-      iconBg = const Color(0xFF7C3AED).withValues(alpha: 0.12);
-      iconColor = const Color(0xFF7C3AED);
-      statusColor = const Color(0xFF7C3AED);
+      iconBg = const Color(0xFF10B981).withValues(alpha: 0.14);
+      iconColor = const Color(0xFF10B981);
+      statusColor = const Color(0xFF10B981);
       statusIcon = Icons.check_circle_rounded;
     } else {
       iconBg = const Color(0xFFF59E0B).withValues(alpha: 0.12);
@@ -742,12 +948,18 @@ class _FaceScanScreenState extends State<FaceScanScreen>
   // ── Scan Button ───────────────────────────────────────────────────────────
   Widget _buildScanButton(VerificationProvider provider, bool isRecording,
       bool isUploading, bool isAbsentLocked, bool isEarlyLocked, bool isCompleted) {
-    final canTap = !isRecording && !isUploading && !isAbsentLocked && !isEarlyLocked && !isCompleted && !_isAnalyzing;
+    final isScanning = _isCapturing || isRecording || isUploading;
+    final isDemo = provider.isDemoMode || provider.bypassLimits;
+    final canTap = isDemo ? !isScanning : (!isRecording && !isUploading && !isAbsentLocked && !isEarlyLocked && !isCompleted && !_isCapturing);
     Color btnColor; String btnText; IconData btnIcon;
 
-    if (isAbsentLocked) {
+    if (isDemo) {
+      btnColor = const Color(0xFF7C3AED);
+      btnText = isScanning ? 'Scanning...' : 'Demo Scan';
+      btnIcon = isScanning ? Icons.hourglass_top_rounded : Icons.camera_alt_rounded;
+    } else if (isAbsentLocked) {
       btnColor = const Color(0xFFEF4444);
-      btnText = 'Absent - Limit Passed';
+      btnText = 'Absent — Shift Closed for Today';
       btnIcon = Icons.block_rounded;
     } else if (isEarlyLocked) {
       btnColor = const Color(0xFF6B7280);
@@ -757,17 +969,17 @@ class _FaceScanScreenState extends State<FaceScanScreen>
       btnColor = const Color(0xFF10B981);
       btnText = 'Completed for Today';
       btnIcon = Icons.check_circle_outline_rounded;
-    } else if (_isAnalyzing) {
+    } else if (_isCapturing || isRecording || isUploading) {
       btnColor = const Color(0xFFF59E0B);
       btnText = 'Position your face...';
       btnIcon = Icons.face_retouching_natural;
     } else if (isRecording || isUploading) {
       btnColor = const Color(0xFF7C3AED);
-      btnText = isRecording ? 'Scanning...' : 'Processing...';
+      btnText = isRecording ? 'Capturing...' : 'Processing...';
       btnIcon = Icons.hourglass_top_rounded;
     } else {
       btnColor = const Color(0xFF7C3AED);
-      btnText = 'Start Scan';
+      btnText = provider.nextAction == 'check_in' ? 'Start Check-In Scan' : 'Start Check-Out Scan';
       btnIcon = Icons.camera_alt_rounded;
     }
 

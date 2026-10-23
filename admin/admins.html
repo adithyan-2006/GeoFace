@@ -4,8 +4,16 @@
   <meta charset="UTF-8"/>
   <link rel="icon" type="image/png" href="favicon.png"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <script>
+    (function() {
+      const saved = localStorage.getItem('geoface_admin_theme');
+      const prefersLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+      document.documentElement.setAttribute('data-theme', saved || (prefersLight ? 'light' : 'dark'));
+    })();
+  </script>
+
   <title>GeoFace Admin — Manage Admins</title>
-  <link rel="stylesheet" href="css/styles.css?v=9"/>
+  <link rel="stylesheet" href="css/styles.css?v=2026_6"/>
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
   <style>
@@ -151,7 +159,17 @@
     </div>
     
     <div class="navbar-right">
-      <div class="nav-bell" onclick="window.location.href='alerts.html'">
+            <!-- Theme Toggle Pill -->
+      <button class="nav-theme-toggle" id="nav-theme-toggle" aria-label="Toggle Theme" title="Switch Theme (Light / Dark)" onclick="toggleAdminTheme()">
+        <svg class="theme-icon sun-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <circle cx="12" cy="12" r="4.5"/>
+          <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41m14.14-14.14l-1.41 1.41"/>
+        </svg>
+        <svg class="theme-icon moon-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+      </button>
+<div class="nav-bell" onclick="window.location.href='alerts.html'">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
           <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" />
         </svg>
@@ -215,7 +233,7 @@
     <div class="modal-card" style="max-width:480px;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
         <h2 class="modal-title" style="margin:0">Register New Admin</h2>
-        <button class="btn-icon" onclick="hideRegisterModal()">✕</button>
+        <button class="btn-icon" onclick="hideRegisterModal()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
       </div>
                                     <div id="register-error" class="error-banner" style="display:none;"></div>
       <div id="register-success" class="success-banner" style="display:none;"></div>
@@ -229,7 +247,7 @@
         <div style="display:flex; justify-content:center; gap:8px;">
           <input type="file" id="reg-pic-file" accept="image/*" style="display:none;" onchange="handlePicFile(event)">
           <button class="btn-secondary" style="font-size:12px; padding:6px 12px;" onclick="document.getElementById('reg-pic-file').click()">Upload Photo</button>
-          <button class="btn-secondary" style="font-size:12px; padding:6px 12px;" id="btn-camera" onclick="toggleCamera()">📷 Camera</button>
+          <button class="btn-secondary" style="font-size:12px; padding:6px 12px; display:inline-flex; align-items:center; gap:5px;" id="btn-camera" onclick="toggleCamera()"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span>Camera</span></button>
         </div>
       </div>
 
@@ -349,7 +367,7 @@
         video.style.display = 'none';
         img.style.display = 'block';
         icon.style.display = 'none';
-        btn.textContent = '📷 Camera';
+        btn.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span>Camera</span>';
       } else {
         // Start camera
         navigator.mediaDevices.getUserMedia({ video: true }).then(stream => {
@@ -358,7 +376,7 @@
           video.style.display = 'block';
           img.style.display = 'none';
           icon.style.display = 'none';
-          btn.textContent = '📸 Capture';
+          btn.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg><span>Capture</span>';
           selectedImageBase64 = null;
         }).catch(err => {
           console.error(err);
@@ -380,7 +398,7 @@
         if (currentStream) {
           currentStream.getTracks().forEach(t => t.stop());
           currentStream = null;
-          document.getElementById('btn-camera').textContent = '📷 Camera';
+          document.getElementById('btn-camera').innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span>Camera</span>';
         }
         
         video.style.display = 'none';

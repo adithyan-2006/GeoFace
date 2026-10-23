@@ -3,6 +3,7 @@ GeoFace Faculty Authentication System - Setting Model
 """
 
 from ..extensions import db
+from sqlalchemy import JSON
 from sqlalchemy.dialects.postgresql import JSONB
 
 class Setting(db.Model):
@@ -11,7 +12,7 @@ class Setting(db.Model):
     __tablename__ = "settings"
 
     key = db.Column(db.String(50), primary_key=True)
-    value = db.Column(JSONB, nullable=False)
+    value = db.Column(JSON().with_variant(JSONB, "postgresql"), nullable=False)
 
     def to_dict(self) -> dict:
         return {

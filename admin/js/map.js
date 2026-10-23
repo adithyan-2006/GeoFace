@@ -19,6 +19,11 @@ let subPolygonLayers = [];
 let checkpointLayers = [];
 let attendanceLatestLayer;
 let attendanceAllLayer;
+let satelliteMapLayer = null;
+let normalMapLayer = null;
+let darkMapLayer = null;
+let currentBaseLayer = 'satellite';
+let currentScansFilter = 'latest';
 
 // Editor state
 let editMode = false;
@@ -27,61 +32,230 @@ let draftPoints = [];
 let draftLayer = null;
 let draftMarkers = [];
 
+// Event Checkpoints
+let activeEventCheckpoints = [];
+let isPlacingEventCp = false;
+let eventCpCoords = null;
+let eventCpMarker = null;
+let eventCpMapLayers = [];
+
+function escapeHtml(str) {
+  if (!str) return '';
+  return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[m]);
+}
+
 async function initMap() {
-  const darkMap = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-    attribution: '&copy; OpenStreetMap contributors',
-    subdomains: 'abcd',
-    maxZoom: 20
-  });
-
-  const normalMap = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution: '&copy; OpenStreetMap contributors',
-    maxZoom: 19
-  });
-
-  const satelliteMap = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+  const darkBase = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
     attribution: 'Tiles &copy; Esri',
     maxZoom: 19
+  });
+  const darkRef = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
+    attribution: 'Tiles &copy; Esri',
+    maxZoom: 19
+  });
+  darkMapLayer = L.layerGroup([darkBase, darkRef]);
+
+  // Google Maps Roadmap (Zero watermark, high-speed, retina campus details)
+  normalMapLayer = L.tileLayer('https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+    attribution: '&copy; Google Maps',
+    maxZoom: 20,
+    subdomains: ['mt0', 'mt1', 'mt2', 'mt3']
+  });
+
+  // Google Maps Hybrid (High-resolution satellite + road/building labels)
+  satelliteMapLayer = L.tileLayer('https://{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
+    attribution: '&copy; Google Maps Satellite',
+    maxZoom: 20,
+    subdomains: ['mt0', 'mt1', 'mt2', 'mt3']
   });
 
   map = L.map('map', {
     center: COLLEGE_CENTER,
     zoom: 15,
-    layers: [satelliteMap],
+    maxZoom: 20,
+    layers: [satelliteMapLayer],
     zoomControl: false
   });
 
-  const baseMaps = {
-    "Satellite Mode": satelliteMap,
-    "Normal Mode": normalMap,
-    "Dark Mode": darkMap
-  };
+  // Force Leaflet to compute container dimensions immediately
+  map.invalidateSize(true);
+  setTimeout(() => { if (map) map.invalidateSize(true); }, 50);
+  setTimeout(() => { if (map) map.invalidateSize(true); }, 250);
+  setTimeout(() => { if (map) map.invalidateSize(true); }, 600);
 
   attendanceLatestLayer = L.layerGroup().addTo(map);
   attendanceAllLayer = L.layerGroup(); // Not added to map by default
 
-  const overlayMaps = {
-    "Attendance (Latest Only)": attendanceLatestLayer,
-    "Attendance (All History)": attendanceAllLayer
-  };
+  // Mouse coordinate and zoom tracking on Map HUD
+  map.on('mousemove', function(e) {
+    const coordsEl = document.getElementById('map-coords-display');
+    if (coordsEl && e.latlng) {
+      coordsEl.innerText = `${e.latlng.lat.toFixed(5)}° N, ${e.latlng.lng.toFixed(5)}° E`;
+    }
+  });
 
-  L.control.layers(baseMaps, overlayMaps, { position: 'topleft' }).addTo(map);
-
-  // Make the two attendance layers mutually exclusive (like radio buttons)
-  map.on('overlayadd', function(e) {
-    setTimeout(() => {
-      if (e.name === "Attendance (Latest Only)") {
-        if (map.hasLayer(attendanceAllLayer)) map.removeLayer(attendanceAllLayer);
-      } else if (e.name === "Attendance (All History)") {
-        if (map.hasLayer(attendanceLatestLayer)) map.removeLayer(attendanceLatestLayer);
-      }
-    }, 10);
+  map.on('zoomend', function() {
+    const zoomEl = document.getElementById('map-zoom-display');
+    if (zoomEl) {
+      zoomEl.innerText = `${map.getZoom()}x`;
+    }
   });
 
   map.on('click', onMapClick);
 
   await fetchGeofence();
   loadMapData();
+  updateMapTelemetry();
+}
+
+window.switchBaseMap = function(type) {
+  if (!map) return;
+  if (type === 'satellite') {
+    if (map.hasLayer(darkMapLayer)) map.removeLayer(darkMapLayer);
+    if (map.hasLayer(normalMapLayer)) map.removeLayer(normalMapLayer);
+    if (!map.hasLayer(satelliteMapLayer)) map.addLayer(satelliteMapLayer);
+  } else if (type === 'dark') {
+    if (map.hasLayer(satelliteMapLayer)) map.removeLayer(satelliteMapLayer);
+    if (map.hasLayer(normalMapLayer)) map.removeLayer(normalMapLayer);
+    if (!map.hasLayer(darkMapLayer)) map.addLayer(darkMapLayer);
+  } else if (type === 'streets') {
+    if (map.hasLayer(satelliteMapLayer)) map.removeLayer(satelliteMapLayer);
+    if (map.hasLayer(darkMapLayer)) map.removeLayer(darkMapLayer);
+    if (!map.hasLayer(normalMapLayer)) map.addLayer(normalMapLayer);
+  }
+  currentBaseLayer = type;
+  document.getElementById('btn-layer-sat')?.classList.toggle('active', type === 'satellite');
+  document.getElementById('btn-layer-dark')?.classList.toggle('active', type === 'dark');
+  document.getElementById('btn-layer-osm')?.classList.toggle('active', type === 'streets');
+};
+
+window.onAdminThemeChanged = function(theme) {
+  if (!map) return;
+  if (theme === 'light') {
+    if (currentBaseLayer === 'dark') {
+      window.switchBaseMap('streets');
+    }
+  } else {
+    if (currentBaseLayer === 'streets') {
+      window.switchBaseMap('dark');
+    }
+  }
+};
+
+window.toggleLiveScansFilter = function() {
+  if (!map) return;
+  const label = document.getElementById('scan-filter-label');
+  const dot = document.getElementById('scan-pulse-dot');
+  
+  if (currentScansFilter === 'latest') {
+    currentScansFilter = 'all';
+    if (map.hasLayer(attendanceLatestLayer)) map.removeLayer(attendanceLatestLayer);
+    if (!map.hasLayer(attendanceAllLayer)) map.addLayer(attendanceAllLayer);
+    if (label) label.innerText = 'Live Scans: All History';
+    if (dot) {
+      dot.style.background = '#8b5cf6';
+      dot.style.boxShadow = '0 0 10px #8b5cf6';
+      dot.style.display = 'inline-block';
+    }
+  } else if (currentScansFilter === 'all') {
+    currentScansFilter = 'off';
+    if (map.hasLayer(attendanceLatestLayer)) map.removeLayer(attendanceLatestLayer);
+    if (map.hasLayer(attendanceAllLayer)) map.removeLayer(attendanceAllLayer);
+    if (label) label.innerText = 'Live Scans: Hidden';
+    if (dot) {
+      dot.style.display = 'none';
+    }
+  } else {
+    currentScansFilter = 'latest';
+    if (map.hasLayer(attendanceAllLayer)) map.removeLayer(attendanceAllLayer);
+    if (!map.hasLayer(attendanceLatestLayer)) map.addLayer(attendanceLatestLayer);
+    if (label) label.innerText = 'Live Scans: Latest';
+    if (dot) {
+      dot.style.background = '#10b981';
+      dot.style.boxShadow = '0 0 10px #10b981';
+      dot.style.display = 'inline-block';
+    }
+  }
+};
+
+window.recenterCampus = function() {
+  if (!map) return;
+  if (mainPolygonLayer && mainPolygonLayer.getBounds) {
+    const bounds = mainPolygonLayer.getBounds();
+    if (bounds && bounds.isValid()) {
+      map.fitBounds(bounds, { padding: [60, 60], maxZoom: 16 });
+      return;
+    }
+  }
+  map.flyTo(COLLEGE_CENTER, 15, { animate: true, duration: 1.0 });
+};
+
+window.zoomInMap = function() {
+  if (map) map.zoomIn();
+};
+
+window.zoomOutMap = function() {
+  if (map) map.zoomOut();
+};
+
+window.toggleCheckpointsDrawer = function(force) {
+  const panel = document.getElementById('event-cp-panel');
+  if (!panel) return;
+  if (typeof force === 'boolean') {
+    panel.style.display = force ? 'flex' : 'none';
+  } else {
+    panel.style.display = (panel.style.display === 'none' || !panel.style.display) ? 'flex' : 'none';
+  }
+};
+
+function updateMapTelemetry() {
+  const mainCoords = currentConfig.main_polygon || [];
+  const statPerimeterStatus = document.getElementById('stat-perimeter-status');
+  const statPerimeterVertices = document.getElementById('stat-perimeter-vertices');
+  if (statPerimeterStatus && statPerimeterVertices) {
+    if (mainCoords.length > 0) {
+      statPerimeterStatus.innerText = 'Active (15m Buffer)';
+      statPerimeterVertices.innerText = `${mainCoords.length} coordinates tracked`;
+    } else {
+      statPerimeterStatus.innerText = 'Unconfigured';
+      statPerimeterVertices.innerText = '0 coordinates';
+    }
+  }
+
+  const mode = currentConfig.mode || 1;
+  const statPolicyMode = document.getElementById('stat-policy-mode');
+  const statPolicyDesc = document.getElementById('stat-policy-desc');
+  if (statPolicyMode && statPolicyDesc) {
+    if (mode === 2) {
+      statPolicyMode.innerText = 'Mode 2: Dept Isolated';
+      statPolicyDesc.innerText = 'Block-restricted geofence';
+    } else {
+      statPolicyMode.innerText = 'Mode 1: Campus-Wide';
+      statPolicyDesc.innerText = 'Strict perimeter verification';
+    }
+  }
+
+  const subs = (currentConfig.sub_polygons || []).length;
+  const statDeptCount = document.getElementById('stat-dept-count');
+  const statDeptSub = document.getElementById('stat-dept-sub');
+  if (statDeptCount && statDeptSub) {
+    statDeptCount.innerText = `${subs} Configured`;
+    statDeptSub.innerText = subs > 0 ? `${subs} partitioned department blocks` : 'No department blocks set';
+  }
+
+  const cpCount = (activeEventCheckpoints || []).length;
+  const statCpCount = document.getElementById('stat-checkpoints-count');
+  const statCpSub = document.getElementById('stat-checkpoints-sub');
+  if (statCpCount && statCpSub) {
+    statCpCount.innerText = `${cpCount} Active`;
+    statCpSub.innerText = cpCount > 0 ? `${cpCount} real-time corridors live` : 'No active corridors';
+  }
+
+  const btnDrawerCount = document.getElementById('btn-drawer-count');
+  if (btnDrawerCount) btnDrawerCount.innerText = cpCount;
+
+  const eventCpBadgeNum = document.getElementById('event-cp-badge-num');
+  if (eventCpBadgeNum) eventCpBadgeNum.innerText = cpCount;
 }
 
 async function fetchGeofence() {
@@ -94,6 +268,7 @@ async function fetchGeofence() {
       currentConfig.main_polygon = res.polygon;
       drawAllGeofences();
     }
+    updateMapTelemetry();
   } catch (e) {
     console.error("Failed to load geofence", e);
   }
@@ -169,6 +344,20 @@ function drawAllGeofences() {
     });
   }
 
+  // Auto-center bounds on first load
+  if (!window._mapCenteredOnCampus && mainPolygonLayer && !editMode) {
+    try {
+      const bounds = mainPolygonLayer.getBounds();
+      if (bounds && bounds.isValid()) {
+        map.fitBounds(bounds, { padding: [60, 60], maxZoom: 16 });
+        window._mapCenteredOnCampus = true;
+      }
+    } catch (e) {
+      console.warn("Could not auto-fit bounds", e);
+    }
+  }
+
+  updateMapTelemetry();
 }
 
 window.deleteSubPolygon = async function(idx) {
@@ -200,13 +389,25 @@ function toggleEditMode() {
   // Set draft points to current main polygon so user can edit it
   draftPoints = currentConfig.main_polygon ? [...currentConfig.main_polygon] : [];
 
-  document.getElementById('btn-edit-geofence').style.display = 'none';
-  document.getElementById('editor-tools').style.display = 'flex';
-  document.getElementById('btn-save-geofence').style.display = 'inline-block';
-  document.getElementById('btn-cancel-edit').style.display = 'inline-block';
-  document.getElementById('btn-clear-geofence').style.display = 'inline-block';
+  const btnEdit = document.getElementById('btn-edit-geofence');
+  if (btnEdit) btnEdit.style.display = 'none';
+
+  const editorHud = document.getElementById('editor-hud-bar');
+  if (editorHud) editorHud.style.display = 'flex';
+
+  const editorTools = document.getElementById('editor-tools');
+  if (editorTools) editorTools.style.display = 'flex';
+
+  const btnSave = document.getElementById('btn-save-geofence');
+  if (btnSave) btnSave.style.display = 'inline-flex';
+
+  const btnCancel = document.getElementById('btn-cancel-edit');
+  if (btnCancel) btnCancel.style.display = 'inline-flex';
+
+  const btnClear = document.getElementById('btn-clear-geofence');
+  if (btnClear) btnClear.style.display = 'inline-flex';
   
-  // Default hide panel
+  // Default hide manual panel
   toggleManualPanel(false);
 
   // We temporarily remove the main polygon since it is now in the draftLayer
@@ -222,13 +423,26 @@ function cancelEditMode() {
   editMode = false;
   clearDraft();
 
-  document.getElementById('btn-edit-geofence').style.display = 'inline-block';
-  document.getElementById('editor-tools').style.display = 'none';
-  document.getElementById('btn-save-geofence').style.display = 'none';
-  document.getElementById('btn-cancel-edit').style.display = 'none';
-  document.getElementById('btn-clear-geofence').style.display = 'none';
-  document.getElementById('manual-coord-panel').style.display = 'none';
-  document.getElementById('btn-show-manual').style.display = 'none';
+  const btnEdit = document.getElementById('btn-edit-geofence');
+  if (btnEdit) btnEdit.style.display = 'inline-flex';
+
+  const editorHud = document.getElementById('editor-hud-bar');
+  if (editorHud) editorHud.style.display = 'none';
+
+  const editorTools = document.getElementById('editor-tools');
+  if (editorTools) editorTools.style.display = 'none';
+
+  const btnSave = document.getElementById('btn-save-geofence');
+  if (btnSave) btnSave.style.display = 'none';
+
+  const btnCancel = document.getElementById('btn-cancel-edit');
+  if (btnCancel) btnCancel.style.display = 'none';
+
+  const btnClear = document.getElementById('btn-clear-geofence');
+  if (btnClear) btnClear.style.display = 'none';
+
+  const manualPanel = document.getElementById('manual-coord-panel');
+  if (manualPanel) manualPanel.style.display = 'none';
 
   // Restore main polygon visually
   drawAllGeofences();
@@ -244,11 +458,12 @@ window.setEditorTool = function(tool) {
   
   // Clear draft
   draftPoints = [];
+  const btnSave = document.getElementById('btn-save-geofence');
   if (activeTool === 'main') {
     draftPoints = [...(currentConfig.main_polygon || [])];
-    document.getElementById('btn-save-geofence').innerText = "Save All Changes";
+    if (btnSave) btnSave.innerText = "Save Polygon";
   } else if (activeTool === 'sub') {
-    document.getElementById('btn-save-geofence').innerText = "Finish Sub-Polygon";
+    if (btnSave) btnSave.innerText = "Finish Sub-Polygon";
   }
   
   updateToolUI();
@@ -263,15 +478,11 @@ window.setEditorTool = function(tool) {
 function updateToolUI() {
   ['main', 'sub'].forEach(t => {
     const btn = document.getElementById(`tool-${t}`);
-    if(btn) {
+    if (btn) {
       if (activeTool === t) {
-        btn.style.background = 'var(--primary)';
-        btn.style.color = 'white';
-        btn.style.borderColor = 'var(--primary)';
+        btn.classList.add('active');
       } else {
-        btn.style.background = '';
-        btn.style.color = '';
-        btn.style.borderColor = '';
+        btn.classList.remove('active');
       }
     }
   });
@@ -281,6 +492,8 @@ function clearDraft() {
   if (draftLayer) map.removeLayer(draftLayer);
   draftMarkers.forEach(m => map.removeLayer(m));
   draftMarkers = [];
+  const ptsCountEl = document.getElementById('editor-points-counter');
+  if (ptsCountEl) ptsCountEl.innerText = '0 Vertices';
 }
 
 function clearGeofence() {
@@ -327,18 +540,23 @@ function addManualPoint() {
 function redrawDraft() {
   clearDraft();
 
+  const ptsCountEl = document.getElementById('editor-points-counter');
+  if (ptsCountEl) {
+    ptsCountEl.innerText = `${draftPoints.length} ${draftPoints.length === 1 ? 'Vertex' : 'Vertices'}`;
+  }
+
   if (draftPoints.length > 0) {
     // Polygon drawing (Main or Sub)
-    let drawColor = activeTool === 'main' ? 'red' : 'magenta';
+    let drawColor = activeTool === 'main' ? '#c084fc' : '#ec4899';
     
     if (draftPoints.length >= 3) {
-      draftLayer = L.polygon(draftPoints, { color: drawColor, weight: 2, fillOpacity: 0.2 }).addTo(map);
+      draftLayer = L.polygon(draftPoints, { color: drawColor, weight: 2.5, fillOpacity: 0.25, dashArray: '6, 6' }).addTo(map);
     } else {
-      draftLayer = L.polyline(draftPoints, { color: drawColor, weight: 2 }).addTo(map);
+      draftLayer = L.polyline(draftPoints, { color: drawColor, weight: 2.5, dashArray: '6, 6' }).addTo(map);
     }
 
     draftPoints.forEach((p, idx) => {
-      const marker = L.circleMarker(p, { radius: 5, color: drawColor, fillColor: '#fff', fillOpacity: 1 }).addTo(map);
+      const marker = L.circleMarker(p, { radius: 6, color: drawColor, fillColor: '#ffffff', fillOpacity: 1, weight: 2 }).addTo(map);
       marker.on('click', (e) => {
         L.DomEvent.stopPropagation(e);
         draftPoints.splice(idx, 1);
@@ -554,32 +772,42 @@ async function loadMapData() {
     }
 
     // Helper to generate a marker
+    function createAttendanceIcon(isCheckOut, isSuccess) {
+      if (isSuccess) {
+        const bg = isCheckOut ? 'linear-gradient(135deg, #a855f7, #7c3aed)' : 'linear-gradient(135deg, #10b981, #059669)';
+        const shadow = isCheckOut ? '0 3px 10px rgba(0,0,0,0.6), 0 0 14px rgba(168,85,247,0.85)' : '0 3px 10px rgba(0,0,0,0.6), 0 0 14px rgba(16,185,129,0.85)';
+        const markerClass = isCheckOut ? 'premium-marker-checkout' : 'premium-marker-checkin';
+        return L.divIcon({
+          className: 'custom-div-icon',
+          html: `<div class="premium-marker ${markerClass}" style="width:26px; height:26px; border-radius:50%; background:${bg}; border:2px solid #ffffff; box-shadow:${shadow}; display:flex; align-items:center; justify-content:center; box-sizing:border-box;"><span class="marker-icon-inner" style="color:#ffffff; display:flex; align-items:center; justify-content:center;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span></div>`,
+          iconSize: [26, 26],
+          iconAnchor: [13, 13]
+        });
+      } else {
+        return L.divIcon({
+          className: 'custom-div-icon',
+          html: `<div class="premium-marker premium-marker-failure" style="width:26px; height:26px; border-radius:50%; background:linear-gradient(135deg, #f43f5e, #dc2626); border:2px solid #ffffff; box-shadow:0 3px 10px rgba(0,0,0,0.6), 0 0 14px rgba(244,63,94,0.9); display:flex; align-items:center; justify-content:center; box-sizing:border-box;"><span class="marker-icon-inner" style="color:#ffffff; display:flex; align-items:center; justify-content:center;"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span></div>`,
+          iconSize: [26, 26],
+          iconAnchor: [13, 13]
+        });
+      }
+    }
+
     const createMarker = (isLatest) => {
       const isCheckOut = log.action_type === 'check_out';
       const actionText = isCheckOut ? 'Check Out' : 'Check In';
-      const bgColor = isCheckOut ? '#8b5cf6' : '#7C3AED';
-
+      const bgColor = isCheckOut ? '#8b5cf6' : '#10b981';
       const layerToUse = isLatest ? attendanceLatestLayer : attendanceAllLayer;
+      const isSuccess = (log.status === 'success' || log.status === 'CHECK-IN SUCCESS' || log.status === 'CHECK-OUT SUCCESS');
 
-      if (log.status === 'success' || log.status === 'CHECK-IN SUCCESS' || log.status === 'CHECK-OUT SUCCESS') {
-        const markerClass = isCheckOut ? 'premium-marker-checkout' : 'premium-marker-checkin';
-        const successIcon = L.divIcon({
-          className: 'custom-div-icon',
-          html: `<div class="premium-marker ${markerClass}"><div class="marker-icon-inner" style="color:white">✓</div></div>`,
-          iconSize: [24, 24],
-          iconAnchor: [12, 12]
-        });
-        L.marker([log.jitterLat, log.jitterLng], { icon: successIcon }).addTo(layerToUse)
+      if (isSuccess) {
+        const icon = createAttendanceIcon(isCheckOut, true);
+        L.marker([log.jitterLat, log.jitterLng], { icon: icon }).addTo(layerToUse)
           .bindPopup(`<strong>${log.teacher_name}</strong><br><span class="badge" style="background-color:${bgColor}; color:white; padding:2px 6px;border-radius:4px">${actionText}</span><br>Time: ${formatDt(log.timestamp)}`);
       } else {
-        const failureIcon = L.divIcon({
-          className: 'custom-div-icon',
-          html: '<div class="premium-marker premium-marker-failure"><div class="marker-icon-inner">✕</div></div>',
-          iconSize: [24, 24],
-          iconAnchor: [12, 12]
-        });
-        L.marker([log.jitterLat, log.jitterLng], { icon: failureIcon }).addTo(layerToUse)
-          .bindPopup(`<strong>${log.teacher_name}</strong><br><span class="badge badge--failure" style="padding:2px 6px;border-radius:4px">Failed</span><br>Reason: ${log.reason}<br>Time: ${formatDt(log.timestamp)}`);
+        const icon = createAttendanceIcon(isCheckOut, false);
+        L.marker([log.jitterLat, log.jitterLng], { icon: icon }).addTo(layerToUse)
+          .bindPopup(`<strong>${log.teacher_name}</strong><br><span class="badge badge--failure" style="background-color:#ef4444; color:white; padding:2px 6px;border-radius:4px">Failed</span><br>Reason: ${log.reason}<br>Time: ${formatDt(log.timestamp)}`);
       }
     };
 
@@ -591,27 +819,30 @@ async function loadMapData() {
   Object.values(latestLogs).forEach(log => {
     const isCheckOut = log.action_type === 'check_out';
     const actionText = isCheckOut ? 'Check Out' : 'Check In';
-    const bgColor = isCheckOut ? '#8b5cf6' : '#7C3AED';
+    const bgColor = isCheckOut ? '#8b5cf6' : '#10b981';
+    const isSuccess = (log.status === 'success' || log.status === 'CHECK-IN SUCCESS' || log.status === 'CHECK-OUT SUCCESS');
 
-    if (log.status === 'success' || log.status === 'CHECK-IN SUCCESS' || log.status === 'CHECK-OUT SUCCESS') {
+    if (isSuccess) {
+      const bg = isCheckOut ? 'linear-gradient(135deg, #a855f7, #7c3aed)' : 'linear-gradient(135deg, #10b981, #059669)';
+      const shadow = isCheckOut ? '0 3px 10px rgba(0,0,0,0.6), 0 0 14px rgba(168,85,247,0.85)' : '0 3px 10px rgba(0,0,0,0.6), 0 0 14px rgba(16,185,129,0.85)';
       const markerClass = isCheckOut ? 'premium-marker-checkout' : 'premium-marker-checkin';
       const successIcon = L.divIcon({
         className: 'custom-div-icon',
-        html: `<div class="premium-marker ${markerClass}"><div class="marker-icon-inner" style="color:white">✓</div></div>`,
-        iconSize: [24, 24],
-        iconAnchor: [12, 12]
+        html: `<div class="premium-marker ${markerClass}" style="width:26px; height:26px; border-radius:50%; background:${bg}; border:2px solid #ffffff; box-shadow:${shadow}; display:flex; align-items:center; justify-content:center; box-sizing:border-box;"><span class="marker-icon-inner" style="color:#ffffff; display:flex; align-items:center; justify-content:center;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span></div>`,
+        iconSize: [26, 26],
+        iconAnchor: [13, 13]
       });
       L.marker([log.jitterLat, log.jitterLng], { icon: successIcon }).addTo(attendanceLatestLayer)
         .bindPopup(`<strong>${log.teacher_name}</strong><br><span class="badge" style="background-color:${bgColor}; color:white; padding:2px 6px;border-radius:4px">${actionText}</span><br>Time: ${formatDt(log.timestamp)}`);
     } else {
       const failureIcon = L.divIcon({
         className: 'custom-div-icon',
-        html: '<div class="premium-marker premium-marker-failure"><div class="marker-icon-inner">✕</div></div>',
-        iconSize: [24, 24],
-        iconAnchor: [12, 12]
+        html: `<div class="premium-marker premium-marker-failure" style="width:26px; height:26px; border-radius:50%; background:linear-gradient(135deg, #f43f5e, #dc2626); border:2px solid #ffffff; box-shadow:0 3px 10px rgba(0,0,0,0.6), 0 0 14px rgba(244,63,94,0.9); display:flex; align-items:center; justify-content:center; box-sizing:border-box;"><span class="marker-icon-inner" style="color:#ffffff; display:flex; align-items:center; justify-content:center;"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span></div>`,
+        iconSize: [26, 26],
+        iconAnchor: [13, 13]
       });
       L.marker([log.jitterLat, log.jitterLng], { icon: failureIcon }).addTo(attendanceLatestLayer)
-        .bindPopup(`<strong>${log.teacher_name}</strong><br><span class="badge badge--failure" style="padding:2px 6px;border-radius:4px">Failed</span><br>Reason: ${log.reason}<br>Time: ${formatDt(log.timestamp)}`);
+        .bindPopup(`<strong>${log.teacher_name}</strong><br><span class="badge badge--failure" style="background-color:#ef4444; color:white; padding:2px 6px;border-radius:4px">Failed</span><br>Reason: ${log.reason}<br>Time: ${formatDt(log.timestamp)}`);
     }
   });
 
@@ -639,11 +870,6 @@ window.selectColor = function(el) {
 };
 
 // ── EVENT CHECKPOINTS (New Standalone System) ──
-let isPlacingEventCp = false;
-let eventCpCoords = null;
-let eventCpMarker = null;
-let activeEventCheckpoints = [];
-let eventCpMapLayers = [];
 
 window.startPlacingEventCp = function() {
   if (editMode) cancelEditMode();
@@ -751,59 +977,71 @@ window.deleteEventCheckpoint = async function(id) {
 
 function renderEventCheckpoints() {
   const listEl = document.getElementById('event-cp-list');
+  if (!listEl) return;
   listEl.innerHTML = '';
   
   // Clear map layers
   eventCpMapLayers.forEach(l => map.removeLayer(l));
   eventCpMapLayers = [];
   
-  const panelEl = document.getElementById('event-cp-panel');
-  
+  updateMapTelemetry();
+
   if (activeEventCheckpoints.length === 0) {
-    panelEl.style.display = 'none';
+    listEl.innerHTML = '<div style="color:var(--text-dim); font-size:12px; text-align:center; padding: 24px 0;">No active checkpoints</div>';
     return;
   }
   
-  panelEl.style.display = 'flex';
   activeEventCheckpoints.forEach((cp, idx) => {
     // 1. Add to sidebar list
-    const div = document.createElement('div');
-    div.style.cssText = 'background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); border-radius: 8px; padding: 12px; position: relative;';
-    
-    const titleRow = document.createElement('div');
-    titleRow.style.cssText = 'display: flex; justify-content: space-between; align-items: center;';
-    titleRow.innerHTML = `<strong style="color:var(--text); font-size:13px;"><span style="display:inline-block; background:#7c3aed; color:white; border-radius:50%; width:18px; height:18px; text-align:center; line-height:18px; font-size:10px; margin-right:6px;">${idx + 1}</span>${cp.name}</strong>
-      <button style="background:none; border:none; color:var(--error); cursor:pointer; font-size:16px; padding:0; line-height: 1;" onclick="deleteEventCheckpoint('${cp.id}')">&times;</button>`;
-    
-    const infoRow = document.createElement('div');
-    infoRow.style.cssText = 'font-size: 11px; color: var(--text-muted); display:flex; flex-direction:column; gap:2px; margin-top: 6px;';
-    
-    let restr = 'All Faculty';
-    if (cp.restriction_type === 'department') restr = 'Dept: ' + (cp.departments.join(', ') || 'None');
-    if (cp.restriction_type === 'faculty') restr = 'Faculty: ' + (cp.faculty_reg_nos.join(', ') || 'None');
-    
-    if (cp.is_compulsory) {
-      restr += ' <span style="color:var(--error); font-weight:600;">(Compulsory)</span>';
-    } else {
-      restr += ' <span style="color:var(--text-muted);">(Optional)</span>';
-    }
-    
+    const card = document.createElement('div');
+    card.className = 'event-cp-item-card';
+
+    const topRow = document.createElement('div');
+    topRow.className = 'event-cp-item-top';
+    topRow.innerHTML = `
+      <div class="event-cp-item-name">
+        <span class="event-cp-idx-pill">${idx + 1}</span>
+        <span>${escapeHtml(cp.name)}</span>
+      </div>
+      <button class="event-cp-delete-btn" onclick="deleteEventCheckpoint('${cp.id}')" title="Delete checkpoint">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18m-2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+      </button>
+    `;
+
+    const chipsRow = document.createElement('div');
+    chipsRow.className = 'event-cp-chips-row';
+
+    // Radius chip
+    chipsRow.innerHTML += `<span class="event-chip event-chip-radius"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg> ${cp.radius}m</span>`;
+
+    // Expiry chip
     const expiry = new Date(cp.expires_at).toLocaleString('en-US', {month: 'short', day: 'numeric', hour: 'numeric', minute:'2-digit', hour12: true});
-    const coordHtml = `<span style="display:flex; align-items:center; gap:4px; margin-top:2px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg> ${cp.lat.toFixed(5)}, ${cp.lng.toFixed(5)}</span>`;
-    infoRow.innerHTML = `<span style="display:flex; align-items:center; gap:4px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg> Radius: ${cp.radius}m | Expires: ${expiry}</span><span style="display:flex; align-items:center; gap:4px; margin-top:2px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg> ${restr}</span>${coordHtml}`;
-    
-    div.appendChild(titleRow);
-    div.appendChild(infoRow);
-    listEl.appendChild(div);
+    chipsRow.innerHTML += `<span class="event-chip event-chip-expiry"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> ${expiry}</span>`;
+
+    // Compulsory / Optional chip
+    if (cp.is_compulsory) {
+      chipsRow.innerHTML += `<span class="event-chip event-chip-compulsory">Compulsory</span>`;
+    } else {
+      chipsRow.innerHTML += `<span class="event-chip event-chip-optional">Optional</span>`;
+    }
+
+    // Target restriction
+    let restrText = 'All Faculty';
+    if (cp.restriction_type === 'department') restrText = 'Dept: ' + (cp.departments?.join(', ') || 'None');
+    if (cp.restriction_type === 'faculty') restrText = 'Faculty: ' + (cp.faculty_reg_nos?.join(', ') || 'None');
+    chipsRow.innerHTML += `<span class="event-chip event-chip-optional" title="${escapeHtml(restrText)}"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg> ${escapeHtml(restrText)}</span>`;
+
+    card.appendChild(topRow);
+    card.appendChild(chipsRow);
+    listEl.appendChild(card);
     
     // 2. Add to Map
-    const circle = L.circle([cp.lat, cp.lng], { color: '#7c3aed', fillColor: '#7c3aed', fillOpacity: 0.3, radius: cp.radius, dashArray: '10, 10' }).addTo(map);
+    const circle = L.circle([cp.lat, cp.lng], { color: '#7c3aed', fillColor: '#7c3aed', fillOpacity: 0.25, radius: cp.radius, dashArray: '6, 6', weight: 2 }).addTo(map);
     
     const pinIcon = L.divIcon({
       className: 'custom-pin-icon',
-      html: `<svg viewBox="0 0 384 512" style="width:28px; height:36px; filter:drop-shadow(2px 4px 4px rgba(0,0,0,0.6));">
+      html: `<svg viewBox="0 0 384 512" style="width:28px; height:36px; filter:drop-shadow(0 6px 10px rgba(0,0,0,0.6));">
         <path fill="#7c3aed" d="M384 192c0 87.4-117 243-168.3 307.2c-12.3 15.3-35.1 15.3-47.4 0C117 435 0 279.4 0 192C0 86 86 0 192 0S384 86 384 192z"></path>
-        <path fill="#5b21b6" d="M192 0C86 0 0 86 0 192c0 87.4 117 243 168.3 307.2c3.1 3.8 7.3 6 11.7 6.8V0c4 0 8 0 12 0z" opacity="0.3"></path>
         <circle cx="192" cy="192" r="75" fill="#ffffff"></circle>
         <text x="192" y="235" font-size="130" font-family="sans-serif" font-weight="bold" fill="#7c3aed" text-anchor="middle">${idx + 1}</text>
       </svg>`,
@@ -812,7 +1050,7 @@ function renderEventCheckpoints() {
     });
     
     const marker = L.marker([cp.lat, cp.lng], { icon: pinIcon }).addTo(map);
-    marker.bindPopup(`<strong>${cp.name}</strong>`);
+    marker.bindPopup(`<strong style="font-size:14px; color:#c084fc;">${escapeHtml(cp.name)}</strong><br><span style="font-size:12px; color:#94a3b8;">Radius: ${cp.radius}m | Active Corridors</span>`);
     eventCpMapLayers.push(circle, marker);
   });
 }

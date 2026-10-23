@@ -159,7 +159,7 @@ function makeLogs(count) {
 
 const MOCK_LOGS_ALL = makeLogs(80);
 
-// Campus polygon — structured hexagonal perimeter around NIT Jalandhar main campus
+// Campus polygon — structured hexagonal perimeter around LPU Punjab main campus
 const CAMPUS_POLYGON = [
   [31.2560, 75.7037],
   [31.2548, 75.7075],
@@ -334,7 +334,7 @@ async function api(path, method = 'GET', body = null) {
       center_lng: CAMPUS_CENTER_LNG,
       radius_meters: 200,
       is_enabled: true,
-      campus_name: 'NIT Jalandhar — Main Campus',
+      campus_name: 'LPU Punjab — Main Campus',
       polygon: CAMPUS_POLYGON,
       geofence_config: {
         mode: 1, // Only show main perimeter, no sub-polygons
@@ -408,18 +408,22 @@ async function api(path, method = 'GET', body = null) {
   // ── /admin/logs (audit) ──────────────────────────────────────
   if (path.startsWith('/admin/logs')) {
     return [
-      { admin_reg_no: 'ADM001', action: 'LOGIN',           details: { ip: '192.168.1.10', device: 'Chrome / Windows' },                              timestamp: new Date(Date.now() - 1000*60*5).toISOString() },
-      { admin_reg_no: 'ADM001', action: 'ADD_TEACHER',     details: { reg_no: 'TCH008', name: 'Dr. Vikram Reddy', dept: 'Computer Science' },         timestamp: new Date(Date.now() - 1000*60*60*2).toISOString() },
-      { admin_reg_no: 'ADM001', action: 'UPDATE_SETTINGS', details: { field: 'class_start', old: '08:30', new: '09:00' },                            timestamp: new Date(Date.now() - 1000*60*60*5).toISOString() },
-      { admin_reg_no: 'ADM002', action: 'LOGIN',           details: { ip: '10.0.0.42', device: 'Safari / macOS' },                                   timestamp: new Date(Date.now() - 1000*60*60*6).toISOString() },
-      { admin_reg_no: 'ADM001', action: 'UPDATE_TEACHER',  details: { reg_no: 'TCH005', field: 'is_active', old: true, new: false },                  timestamp: new Date(Date.now() - 1000*60*60*8).toISOString() },
-      { admin_reg_no: 'ADM001', action: 'UPDATE_LEAVES',   details: { reg_no: 'TCH003', extra_full: 1, extra_half: 2 },                               timestamp: new Date(Date.now() - 1000*60*60*24).toISOString() },
-      { admin_reg_no: 'ADM002', action: 'UPDATE_SETTINGS', details: { field: 'max_checkin_attempts', old: 4, new: 5 },                               timestamp: new Date(Date.now() - 1000*60*60*26).toISOString() },
-      { admin_reg_no: 'ADM001', action: 'DELETE_TEACHER',  details: { reg_no: 'TCH009', name: 'Mr. Test User' },                                      timestamp: new Date(Date.now() - 1000*60*60*48).toISOString() },
-      { admin_reg_no: 'ADM001', action: 'CREATE_ADMIN',    details: { reg_no: 'ADM002', name: 'Rohan Das', is_head_admin: false },                    timestamp: new Date(Date.now() - 1000*60*60*72).toISOString() },
-      { admin_reg_no: 'ADM001', action: 'UPDATE_SETTINGS', details: { field: 'semester_start_date', old: '2025-01-01', new: '2025-07-01' },           timestamp: new Date(Date.now() - 1000*60*60*96).toISOString() },
-      { admin_reg_no: 'ADM001', action: 'ADD_TEACHER',     details: { reg_no: 'TCH007', name: 'Prof. Lakshmi Iyer', dept: 'Chemistry' },              timestamp: new Date(Date.now() - 1000*60*60*120).toISOString() },
-      { admin_reg_no: 'ADM001', action: 'LOGIN',           details: { ip: '192.168.1.10', device: 'Chrome / Windows' },                              timestamp: new Date(Date.now() - 1000*60*60*144).toISOString() },
+      { id: 101, admin_reg_no: 'ADM001', action: 'LOGIN',           details: { ip: '192.168.1.10', device: 'Chrome / Windows 11 Pro' },                       timestamp: new Date(Date.now() - 1000*60*4).toISOString() },
+      { id: 102, admin_reg_no: 'ADM001', action: 'ADD_TEACHER',     details: { reg_no: 'TCH008', name: 'Dr. Vikram Reddy', dept: 'Computer Science' },         timestamp: new Date(Date.now() - 1000*60*48).toISOString() },
+      { id: 103, admin_reg_no: 'ADM001', action: 'UPDATE_SETTINGS', details: { field: 'class_start', old: '08:30', new: '09:00' },                            timestamp: new Date(Date.now() - 1000*60*60*3).toISOString() },
+      { id: 104, admin_reg_no: 'ADM002', action: 'LOGIN',           details: { ip: '10.0.0.42', device: 'Safari / macOS Sonoma' },                             timestamp: new Date(Date.now() - 1000*60*60*5).toISOString() },
+      { id: 105, admin_reg_no: 'ADM001', action: 'UPDATE_TEACHER',  details: { reg_no: 'TCH005', field: 'is_active', old: true, new: false },                  timestamp: new Date(Date.now() - 1000*60*60*8).toISOString() },
+      { id: 106, admin_reg_no: 'ADM002', action: 'LEAVE_APPROVED',  details: { reg_no: 'TCH003', days: 2, status: 'Approved by Head Admin' },                  timestamp: new Date(Date.now() - 1000*60*60*14).toISOString() },
+      { id: 107, admin_reg_no: 'ADM001', action: 'RESET_DEVICE',    details: { reg_no: 'TCH004', reason: 'Phone hardware migration to Pixel 8' },              timestamp: new Date(Date.now() - 1000*60*60*20).toISOString() },
+      { id: 108, admin_reg_no: 'ADM001', action: 'UPDATE_LEAVES',   details: { reg_no: 'TCH003', extra_full: 1, extra_half: 2 },                               timestamp: new Date(Date.now() - 1000*60*60*24).toISOString() },
+      { id: 109, admin_reg_no: 'ADM002', action: 'UPDATE_SETTINGS', details: { field: 'max_checkin_attempts', old: 4, new: 5 },                               timestamp: new Date(Date.now() - 1000*60*60*26).toISOString() },
+      { id: 110, admin_reg_no: 'ADM001', action: 'GEOFENCE_UPDATE', details: { field: 'campus_radius_meters', old: 80, new: 100 },                             timestamp: new Date(Date.now() - 1000*60*60*36).toISOString() },
+      { id: 111, admin_reg_no: 'ADM001', action: 'DELETE_TEACHER',  details: { reg_no: 'TCH009', name: 'Mr. Test User' },                                      timestamp: new Date(Date.now() - 1000*60*60*48).toISOString() },
+      { id: 112, admin_reg_no: 'ADM001', action: 'CREATE_ADMIN',    details: { reg_no: 'ADM002', name: 'Rohan Das', is_head_admin: false },                    timestamp: new Date(Date.now() - 1000*60*60*72).toISOString() },
+      { id: 113, admin_reg_no: 'ADM001', action: 'UPDATE_SETTINGS', details: { field: 'semester_start_date', old: '2025-01-01', new: '2025-07-01' },           timestamp: new Date(Date.now() - 1000*60*60*96).toISOString() },
+      { id: 114, admin_reg_no: 'ADM001', action: 'ADD_TEACHER',     details: { reg_no: 'TCH007', name: 'Prof. Lakshmi Iyer', dept: 'Chemistry' },              timestamp: new Date(Date.now() - 1000*60*60*120).toISOString() },
+      { id: 115, admin_reg_no: 'ADM001', action: 'LOGIN',           details: { ip: '192.168.1.10', device: 'Chrome / Windows 11 Pro' },                       timestamp: new Date(Date.now() - 1000*60*60*144).toISOString() },
+      { id: 116, admin_reg_no: 'ADM002', action: 'RESET_DEVICE',    details: { reg_no: 'TCH002', reason: 'Biometric re-enrollment required' },                 timestamp: new Date(Date.now() - 1000*60*60*168).toISOString() },
     ];
   }
 

@@ -30,7 +30,30 @@ class AttendanceLogModel {
     this.attendanceMark = 'present',
   });
 
-  bool get isSuccess => status == 'success';
+  bool get isSuccess => status.toLowerCase() == 'success';
+  bool get isFailure => !isSuccess;
+
+  bool get isAbsent =>
+      attendanceMark.toLowerCase() == 'absent' ||
+      statusDisplay.toUpperCase() == 'ABSENT' ||
+      failureStage == 'auto_absent';
+
+  bool get isAutoAbsent =>
+      isAbsent &&
+      (failureStage == 'auto_absent' ||
+          reason.toLowerCase().contains('auto-marked') ||
+          reason.toLowerCase().contains('auto'));
+
+  bool get isLeave =>
+      attendanceMark.toLowerCase() == 'leave' ||
+      statusDisplay.toUpperCase() == 'LEAVE';
+
+  bool get isHalfDay =>
+      attendanceMark.toLowerCase() == 'half_day' ||
+      statusDisplay.toUpperCase() == 'HALF DAY';
+
+  bool get isCheckOut => actionType == 'check_out';
+  bool get isCheckIn => !isCheckOut;
 
   factory AttendanceLogModel.fromJson(Map<String, dynamic> json) {
     return AttendanceLogModel(

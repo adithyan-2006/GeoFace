@@ -22,9 +22,13 @@ def verify_timestamp_freshness(client_timestamp: float) -> bool:
     Returns:
         True if timestamp is fresh, False otherwise.
     """
-    max_age = current_app.config.get("TIMESTAMP_MAX_AGE_SECONDS", 30)
+    max_age = current_app.config.get("TIMESTAMP_MAX_AGE_SECONDS", 60)
     now_utc = datetime.now(timezone.utc).timestamp()
-    delta = abs(now_utc - client_timestamp)
+    delta = now_utc - client_timestamp
+    # Reject if timestamp is in the future by more than 5 seconds (clock skew margin)
+    if delta < -5.0:
+        return False
+    # Reject if timestamp is older than max_age seconds
     return delta <= max_age
 
 

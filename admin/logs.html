@@ -3,8 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GeoFace Admin â€” Attendance Logs</title>
-  <link rel="stylesheet" href="css/styles.css?v=11" />
+  <script>
+    (function() {
+      const saved = localStorage.getItem('geoface_admin_theme');
+      const prefersLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+      document.documentElement.setAttribute('data-theme', saved || (prefersLight ? 'light' : 'dark'));
+    })();
+  </script>
+
+  <title>GeoFace Admin — Attendance Scans</title>
+  <link rel="stylesheet" href="css/styles.css?v=2026_6" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
@@ -315,7 +323,17 @@
     </div>
     
     <div class="navbar-right">
-      <div class="nav-bell" onclick="window.location.href='alerts.html'">
+            <!-- Theme Toggle Pill -->
+      <button class="nav-theme-toggle" id="nav-theme-toggle" aria-label="Toggle Theme" title="Switch Theme (Light / Dark)" onclick="toggleAdminTheme()">
+        <svg class="theme-icon sun-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <circle cx="12" cy="12" r="4.5"/>
+          <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41m14.14-14.14l-1.41 1.41"/>
+        </svg>
+        <svg class="theme-icon moon-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+      </button>
+<div class="nav-bell" onclick="window.location.href='alerts.html'">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
           <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" />
         </svg>
@@ -548,7 +566,7 @@
           <div style="display:flex; align-items:center; gap:10px;">
             <img src="${avatarUrl}" alt="${escHtml(log.teacher_name || 'Faculty')}" style="width:28px; height:28px; border-radius:50%; object-fit:cover; background:var(--surface-2); border:1px solid rgba(124, 58, 237, 0.2);" onerror="this.src='images/default-avatar.svg'" />
             <div style="display:flex; flex-direction:column; gap:1px;">
-              <strong style="${isFlagged ? 'color:#facc15' : ''}">${escHtml(log.teacher_name || 'Null')}</strong>
+              <strong style="${isFlagged ? 'color:#facc15' : ''}">${escHtml(log.teacher_name || '—')}</strong>
             </div>
           </div>
         `;
@@ -584,7 +602,7 @@
                <svg style="width:12px; height:12px; color:var(--primary); opacity:0.85;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
                <span>${log.latitude.toFixed(4)}, ${log.longitude.toFixed(4)}</span>
              </div>`
-          : '<span style="color:var(--text-muted)">Null</span>';
+          : '<span style="color:var(--text-dim)">—</span>';
 
         // Frames badge with Image SVG (pill style)
         const framesDisplay = log.frames_count !== null && log.frames_count !== undefined
@@ -592,7 +610,7 @@
                <svg style="width:11px; height:11px; color:#a78bfa; opacity:0.85;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
                <span>${log.frames_count}</span>
              </div>`
-          : '<span style="color:var(--text-muted)">Null</span>';
+          : '<span style="color:var(--text-dim)">—</span>';
 
         // Conditional styling for reason cell text
         const reasonColor = log.status === 'success' ? 'var(--text-muted)' : 'rgba(239, 68, 68, 0.85)';
@@ -653,9 +671,12 @@
 
     async function downloadCSV() {
       const regNo = encodeURIComponent(document.getElementById('filter-reg-no').value.trim());
-      const status = encodeURIComponent(getUiverseSelectValue('filter-status'));
-      const action = encodeURIComponent(getUiverseSelectValue('filter-action'));
-      const mark = encodeURIComponent(getUiverseSelectValue('filter-mark'));
+      const statusVal = getUiverseSelectValue('filter-status');
+      const status = (statusVal && statusVal !== 'null') ? encodeURIComponent(statusVal) : '';
+      const actionVal = getUiverseSelectValue('filter-action');
+      const action = (actionVal && actionVal !== 'null') ? encodeURIComponent(actionVal) : '';
+      const markVal = getUiverseSelectValue('filter-mark');
+      const mark = (markVal && markVal !== 'null') ? encodeURIComponent(markVal) : '';
       const dateFrom = document.getElementById('filter-date-from').value;
       const dateTo = document.getElementById('filter-date-to').value;
       
@@ -674,7 +695,16 @@
         const response = await fetch(fullUrl, {
           headers: { 'Authorization': `Bearer ${getToken()}` }
         });
-        if (!response.ok) throw new Error('Export failed');
+        if (!response.ok) {
+          let errMsg = `Server returned status ${response.status}`;
+          try {
+            const errData = await response.json();
+            if (errData && (errData.error || errData.message)) {
+              errMsg = errData.error || errData.message;
+            }
+          } catch (_) {}
+          throw new Error(errMsg);
+        }
         
         const blob = await response.blob();
         const downloadUrl = window.URL.createObjectURL(blob);
@@ -693,7 +723,7 @@
         link.remove();
         window.URL.revokeObjectURL(downloadUrl);
       } catch (err) {
-        await uiAlert('Failed to generate CSV export', { type: 'error' });
+        await uiAlert(err.message || 'Failed to generate CSV export', { type: 'error', title: 'Export Failed' });
       }
     }
 

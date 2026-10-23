@@ -4,7 +4,7 @@ modal_html = """
   <!-- Faculty Details Modal -->
   <div class="modal-overlay" id="faculty-details-modal" style="display: none;">
     <div class="modal-card" style="max-width: 450px; padding: 24px; position: relative;">
-      <button class="btn-icon" onclick="document.getElementById('faculty-details-modal').style.display='none'" style="position: absolute; top: 16px; right: 16px; z-index: 10;">✕</button>
+      <button class="btn-icon" onclick="document.getElementById('faculty-details-modal').style.display='none'" style="position: absolute; top: 16px; right: 16px; z-index: 10;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
       
       <div id="faculty-card-capture" style="background: var(--surface-1); border-radius: 12px; padding: 20px; text-align: center; border: 1px solid var(--border);">
         <div style="margin-bottom: 16px;">

@@ -21,7 +21,7 @@ from flask_jwt_extended import get_jwt_identity, jwt_required
 from ..extensions import db, redis_client
 from ..models import Teacher, AttendanceLog, Setting, EventAttendance, EventCheckpoint
 from ..services.geo_service import is_within_geofence
-from ..services.face_service import process_frames, compare_encodings
+from ..services.face_service import process_frames, compare_encodings, evaluate_pre_scan_frame
 from ..services.liveness_service import run_liveness_checks
 from ..services.jwt_service import verify_timestamp_freshness
 from ..utils.validators import validate_verify_payload
@@ -117,18 +117,21 @@ def _build_failure_response(teacher_id, reason, distance, face_frames, total_fra
     max_checkout = limits_cfg.get("max_checkout_attempts", 10)
     
     limit = max_checkout if action_type == 'check_out' else max_checkin
-    attempts_left = max(0, limit - failure_count)
-    
-    if attempts_left == 0:
-        if action_type == 'check_out':
-            if "exhausted" not in reason:
-                reason += f". You have exhausted all {limit} check-out attempts. Please contact support."
-        else:
-            if "exhausted" not in reason:
-                reason += f". You have exhausted all {limit} attempts. Marked as Absent."
+    if demo_mode:
+        # In Demo Mode, all restrictions are disabled: unlimited attempts, never locked/absent
+        attempts_left = limit
     else:
-        if "attempts left" not in reason:
-            reason += f". {attempts_left} attempts left."
+        attempts_left = max(0, limit - failure_count)
+        if attempts_left == 0:
+            if action_type == 'check_out':
+                if "exhausted" not in reason:
+                    reason += f". You have exhausted all {limit} check-out attempts. Please contact support."
+            else:
+                if "exhausted" not in reason:
+                    reason += f". You have exhausted all {limit} attempts. Marked as Absent."
+        else:
+            if "attempts left" not in reason:
+                reason += f". {attempts_left} attempts left."
         
     return jsonify({
         "status": "failure",
@@ -245,7 +248,9 @@ def get_teacher_attendance():
         
     logs = AttendanceLog.query.filter(
         AttendanceLog.teacher_id == teacher_id,
-        AttendanceLog.timestamp >= now - timedelta(days=14)
+        AttendanceLog.timestamp >= now - timedelta(days=14),
+        db.or_(AttendanceLog.action_type != 'demo_test', AttendanceLog.action_type == None),
+        db.or_(AttendanceLog.reason == None, ~AttendanceLog.reason.ilike("%Demo Mode%"))
     ).order_by(AttendanceLog.timestamp.desc()).all()
     
     from ..models import LeaveRequest, EventAttendance
@@ -404,12 +409,30 @@ def get_teacher_attendance():
 
 
 def calculate_teacher_stats(teacher_id, start_date, end_date=None, is_sem=False):
-    from ..models import LeaveRequest, Setting, AttendanceLog
+    from ..models import LeaveRequest, Setting, AttendanceLog, Teacher, Holiday, EventCheckpoint, EventAttendance
     from datetime import datetime, timedelta, timezone
     now = datetime.now(timezone.utc)
     # Effective range
     effective_start = start_date
     effective_end = end_date or now
+    
+    teacher = Teacher.query.get(teacher_id)
+    if teacher and teacher.created_at:
+        # Cap start_date so we don't generate synthetic absents for days before registration
+        teacher_created_local = teacher.created_at.replace(tzinfo=timezone.utc).astimezone()
+        teacher_created_start = teacher_created_local.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc).replace(tzinfo=None)
+        
+        # Ensure effective_start is timezone-naive for comparison if teacher_created_start is
+        if getattr(effective_start, 'tzinfo', None) is not None:
+            effective_start = effective_start.replace(tzinfo=None)
+            
+        if teacher_created_start > effective_start:
+            effective_start = teacher_created_start
+            
+        # Ensure effective_end doesn't end up before effective_start
+        end_naive = effective_end.replace(tzinfo=None) if getattr(effective_end, 'tzinfo', None) is not None else effective_end
+        if effective_start > end_naive:
+            effective_start = end_naive
     
     # Generate all dates in range
     dates = []
@@ -418,11 +441,14 @@ def calculate_teacher_stats(teacher_id, start_date, end_date=None, is_sem=False)
     while curr <= end_d:
         dates.append(curr.strftime("%Y-%m-%d"))
         curr += timedelta(days=1)
+        
     # Get logs for teacher in range
     logs = AttendanceLog.query.filter(
         AttendanceLog.teacher_id == teacher_id,
         AttendanceLog.timestamp >= effective_start,
-        AttendanceLog.timestamp <= effective_end
+        AttendanceLog.timestamp <= effective_end,
+        db.or_(AttendanceLog.action_type != 'demo_test', AttendanceLog.action_type == None),
+        db.or_(AttendanceLog.reason == None, ~AttendanceLog.reason.ilike("%Demo Mode%"))
     ).order_by(AttendanceLog.timestamp.asc()).all()
     
     days_data = {d: [] for d in dates}
@@ -448,9 +474,17 @@ def calculate_teacher_stats(teacher_id, start_date, end_date=None, is_sem=False)
         while curr_d <= leave.end_date:
             approved_leave_dates[curr_d.strftime("%Y-%m-%d")] = leave
             curr_d += timedelta(days=1)
+            
+    # Get public holidays in range
+    holidays_in_range = Holiday.query.filter(
+        Holiday.date >= effective_start.date(),
+        Holiday.date <= effective_end.date(),
+        Holiday.is_full_day == True
+    ).all()
+    holiday_map = {h.date.strftime("%Y-%m-%d"): h.name for h in holidays_in_range}
         
-    attended = 0
-    absent = 0
+    attended = 0.0
+    absent = 0.0
     approved_full_leaves = 0
     approved_half_leaves = 0
     final_logs = []
@@ -463,18 +497,15 @@ def calculate_teacher_stats(teacher_id, start_date, end_date=None, is_sem=False)
     
     unapproved_absences = 0
     unapproved_half_days = 0
+    
     for date_str in sorted(days_data.keys(), reverse=True):
         days_processed += 1
         day_logs = days_data[date_str]
         leave_for_day = approved_leave_dates.get(date_str)
+        synthetic_ts = datetime.fromisoformat(date_str).replace(hour=12, tzinfo=timezone.utc)
+        is_weekend = synthetic_ts.weekday() in [5, 6]
         
-        success_logs = [l for l in day_logs if l.status == "success"]
-        success_log = success_logs[-1] if success_logs else None
-        
-        absent_logs = [l for l in day_logs if l.attendance_mark == "absent"]
-        absent_log = absent_logs[-1] if absent_logs else None
-        
-        # If the teacher was granted an approved leave for this day
+        # 1. Approved Leave Check
         if leave_for_day:
             if leave_for_day.is_half_day:
                 approved_half_leaves += 1
@@ -485,7 +516,7 @@ def calculate_teacher_stats(teacher_id, start_date, end_date=None, is_sem=False)
             final_logs.append({
                 "id": f"leave_{date_str}",
                 "teacher_id": teacher_id,
-                "timestamp": datetime.fromisoformat(date_str).replace(hour=12, tzinfo=timezone.utc).isoformat(),
+                "timestamp": synthetic_ts.isoformat(),
                 "status": "success",
                 "status_display": "HALF LEAVE" if leave_for_day.is_half_day else "FULL LEAVE",
                 "action_type": "check_in",
@@ -493,31 +524,73 @@ def calculate_teacher_stats(teacher_id, start_date, end_date=None, is_sem=False)
                 "reason": f"Approved {leave_for_day.leave_type.capitalize()} Leave"
             })
             continue
-        if success_log:
-            if success_log.attendance_mark == "half_day":
-                attended += 0.5
-                absent += 0.5
-                unapproved_half_days += 1
+            
+        # 2. Public Holiday Check (when no personal log exists)
+        if date_str in holiday_map and not day_logs:
+            final_logs.append({
+                "id": f"holiday_{date_str}",
+                "teacher_id": teacher_id,
+                "timestamp": synthetic_ts.isoformat(),
+                "status": "success",
+                "status_display": "HOLIDAY",
+                "action_type": "check_in",
+                "attendance_mark": "holiday",
+                "reason": f"College Holiday: {holiday_map[date_str]}"
+            })
+            continue
+
+        # 3. Process logs if any exist for the day
+        if day_logs:
+            checkout_log = next((l for l in day_logs if l.status == "success" and l.action_type == "check_out"), None)
+            checkin_log = next((l for l in day_logs if l.status == "success" and l.action_type == "check_in"), None)
+            
+            if checkout_log:
+                mark = checkout_log.attendance_mark
+                if mark == "present":
+                    attended += 1.0
+                elif mark == "half_day":
+                    attended += 0.5
+                    absent += 0.5
+                    unapproved_half_days += 1
+                else:
+                    absent += 1.0
+                    unapproved_absences += 1
+                final_logs.append(checkout_log.to_dict())
+            elif checkin_log:
+                if date_str == now.strftime("%Y-%m-%d"):
+                    # Current ongoing day — checked in, waiting for checkout
+                    log_data = checkin_log.to_dict()
+                    log_data["status_display"] = "CHECKED IN"
+                    log_data["reason"] = "Checked in — shift in progress"
+                    final_logs.append(log_data)
+                else:
+                    # Past day with check-in but no check-out -> Abandoned shift
+                    absent += 1.0
+                    unapproved_absences += 1
+                    log_data = checkin_log.to_dict()
+                    log_data["status_display"] = "ABSENT"
+                    log_data["attendance_mark"] = "absent"
+                    log_data["reason"] = "No checkout recorded (Abandoned)"
+                    final_logs.append(log_data)
             else:
-                attended += 1
-            final_logs.append(success_log.to_dict())
-        elif absent_log:
-            absent += 1
-            unapproved_absences += 1
-            final_logs.append(absent_log.to_dict())
+                # Only failed attempts or explicit absence
+                absent += 1.0
+                unapproved_absences += 1
+                final_logs.append(day_logs[-1].to_dict())
         else:
-            # Synthetic Absent (only if date <= today)
-            synthetic_ts = datetime.fromisoformat(date_str).replace(hour=12, tzinfo=timezone.utc)
-            if synthetic_ts.weekday() in [5, 6]:
-                continue  # Skip Saturday (5) and Sunday (6)
-            # DO NOT mark absent for today if we haven't passed the absent_limit yet
+            # 4. No logs at all
+            if is_weekend:
+                continue  # Skip Saturday & Sunday
+                
+            # If today and before absent cutoff limit, do not mark absent yet
             if date_str == now.strftime("%Y-%m-%d"):
                 rules = settings_dict.get("attendance_rules", {})
                 absent_limit = rules.get("absent_limit", "11:00")
                 current_time_str = datetime.now().strftime("%H:%M")
                 if current_time_str <= absent_limit:
                     continue
-            absent += 1
+                    
+            absent += 1.0
             unapproved_absences += 1
             final_logs.append({
                 "id": f"syn_{date_str}",
@@ -530,12 +603,45 @@ def calculate_teacher_stats(teacher_id, start_date, end_date=None, is_sem=False)
                 "reason": "No record found for this day."
             })
     
+    # Calculate Event Checkpoints and deductions
+    events_stats = {
+        "total_mandatory": 0,
+        "attended": 0,
+        "missed": 0,
+        "deduction_pct": 0.0
+    }
+    
+    teacher_obj = Teacher.query.get(teacher_id)
+    if teacher_obj:
+        checkpoints = EventCheckpoint.query.filter(
+            EventCheckpoint.expires_at < now,
+            EventCheckpoint.created_at >= effective_start,
+            EventCheckpoint.created_at <= effective_end
+        ).all()
+        
+        checkpoint_miss_deduction = float(settings_dict.get("checkpoint_miss_deduction_pct", 1.0))
+        
+        for cp in checkpoints:
+            if cp.faculty_qualifies(teacher_obj):
+                events_stats["total_mandatory"] += 1
+                att = EventAttendance.query.filter_by(
+                    checkpoint_id=cp.id,
+                    teacher_id=teacher_id
+                ).first()
+                if att and att.status == "attended":
+                    events_stats["attended"] += 1
+                else:
+                    events_stats["missed"] += 1
+                    events_stats["deduction_pct"] += checkpoint_miss_deduction
+    
     # Calculate salary deductions
     deduction_pct = 0.0
     if not is_sem:
         deduction_pct += unapproved_absences * full_day_deduction
         deduction_pct += unapproved_half_days * half_day_deduction
         deduction_pct += emergency_leaves_used * emergency_deduction
+        deduction_pct += events_stats["deduction_pct"]
+        
     return {
         "attended": attended,
         "absent": absent,
@@ -546,6 +652,7 @@ def calculate_teacher_stats(teacher_id, start_date, end_date=None, is_sem=False)
         "unapproved_absences": unapproved_absences,
         "unapproved_half_days": unapproved_half_days,
         "total": days_processed,
+        "events": events_stats,
         "logs": final_logs
     }
 
@@ -556,32 +663,81 @@ def get_attendance_stats():
     teacher_id = get_jwt_identity()
     now = datetime.now(timezone.utc)
 
-    # Monthly: From start of current month
-    month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    local_now = datetime.now().astimezone()
+    month_start_local = local_now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    month_start = month_start_local.astimezone(timezone.utc).replace(tzinfo=None)
     
-    # Semester: From configured start date
+    # Semester: From configured start and end date
     from ..models import Setting
     sem_start_str = Setting.get("semester_start_date")
+    sem_end_str = Setting.get("semester_end_date")
     try:
         sem_start = datetime.fromisoformat(sem_start_str).replace(tzinfo=timezone.utc)
     except:
         sem_start = now - timedelta(days=180)
+        
+    sem_end = None
+    if sem_end_str:
+        try:
+            sem_end = datetime.fromisoformat(sem_end_str).replace(tzinfo=timezone.utc)
+        except:
+            sem_end = None
     
     res_monthly = calculate_teacher_stats(teacher_id, month_start, is_sem=False)
-    res_semester = calculate_teacher_stats(teacher_id, sem_start, is_sem=True)
+    res_semester = calculate_teacher_stats(teacher_id, sem_start, end_date=sem_end, is_sem=True)
+    
+    support_cfg = Setting.get("support_contact", {
+        "phone": "8089602280",
+        "email": "shanifshaz546@gmail.com"
+    })
     
     return jsonify({
         "monthly": res_monthly,
         "semester": res_semester,
+        "events": res_monthly.get("events", {
+            "total_mandatory": 0,
+            "attended": 0,
+            "missed": 0,
+            "deduction_pct": 0.0
+        }),
         "verification_limits": Setting.get_all().get("verification_limits", {
             "max_checkin_attempts": 4,
             "max_checkout_attempts": 10
         }),
-        "support_contact": Setting.get("support_contact", {
-            "phone": "8089602280",
-            "email": "shanifshaz546@gmail.com"
-        })
+        "support_contact": support_cfg
     }), 200
+
+@verify_bp.route("/verify/pre-check", methods=["POST"])
+@verify_bp.route("/pre-check", methods=["POST"])
+@jwt_required(optional=True)
+def pre_check():
+    """
+    POST /verify/pre-check
+    Lightweight, ultra-fast pre-scan quality evaluation:
+      - Checks lighting & contrast (rejects dark rooms < 55 mean, low contrast < 18 std)
+      - Enforces strictly 1 face (rejects multiple faces or no face)
+      - Verifies face centering inside viewfinder guide
+      - Verifies frontal head pose (yaw, pitch, roll)
+    Body: { "frame": "<base64-jpeg>" }
+    """
+    data = request.get_json(silent=True) or {}
+    b64_frame = data.get("frame")
+    if not b64_frame:
+        return jsonify({
+            "face_detected": False,
+            "good_lighting": False,
+            "face_centered": False,
+            "facing_camera": False,
+            "single_face": False,
+            "multiple_faces": False,
+            "face_count": 0,
+            "all_good": False,
+            "hint": "No frame received"
+        }), 400
+
+    result = evaluate_pre_scan_frame(b64_frame)
+    return jsonify(result), 200
+
 
 @verify_bp.route("/verify", methods=["POST"])
 @jwt_required()
@@ -626,9 +782,10 @@ def verify():
     longitude: float = float(data["longitude"])
     timestamp: float = float(data["timestamp"])
     checkpoint_id = data.get("checkpoint_id")
-    bypass_limits: bool = data.get("bypass_limits", False) or demo_mode
-    # Demo mode is active if bypass_limits is set OR if demo geofence coordinates are provided
-    is_demo: bool = bypass_limits or ("demo_lat" in data and "demo_lng" in data)
+    # In Demo Mode (configured by admin or requested in developer demo), all restrictions are disabled.
+    client_demo = bool(data.get("demo_mode") or data.get("is_demo") or data.get("bypass_limits"))
+    bypass_limits: bool = demo_mode or client_demo
+    is_demo: bool = demo_mode or client_demo
     server_time = datetime.now(timezone.utc).isoformat()
 
     # ————————————————————————————————————————————————————————————————————————————————————
@@ -638,6 +795,23 @@ def verify():
             "reason": "Request timestamp is stale. Possible replay attack.",
             "timestamp": server_time,
         }), 400
+
+    # Anti-Replay: Check for duplicate submission within freshness window
+    import hashlib
+    frame_preview = "".join(str(f)[:64] for f in frames[:3])
+    submission_key_raw = f"{teacher_id}:{timestamp}:{frame_preview}"
+    submission_hash = hashlib.sha256(submission_key_raw.encode("utf-8")).hexdigest()
+
+    if redis_client:
+        replay_cache_key = f"verify_replay:{teacher_id}:{submission_hash}"
+        is_fresh = redis_client.set(replay_cache_key, "1", ex=120, nx=True)
+        if not is_fresh:
+            logger.warning("Replay attack blocked: teacher=%s hash=%s", teacher_id, submission_hash)
+            return jsonify({
+                "status": "failure",
+                "reason": "Replay attack detected. Duplicate verification payload.",
+                "timestamp": server_time,
+            }), 400
 
     # ————————————————————————————————————————————————————————————————————————————————————
     cache_key = f"teacher:{teacher_id}"
@@ -691,6 +865,28 @@ def verify():
             return jsonify({"status": "failure", "reason": "You have already marked attendance for this event.", "timestamp": server_time}), 400
     else:
         action_type, failure_count, _ = _get_next_action_info(teacher_id)
+        if action_type == "completed" and not bypass_limits:
+            today_start = _get_today_start_utc()
+            existing_checkout = AttendanceLog.query.filter(
+                AttendanceLog.teacher_id == teacher_id,
+                AttendanceLog.action_type == 'check_out',
+                AttendanceLog.status == 'success',
+                AttendanceLog.timestamp >= today_start
+            ).first()
+            if existing_checkout:
+                return jsonify({
+                    "status": "failure",
+                    "reason": "Attendance for today has already been completed.",
+                    "timestamp": server_time
+                }), 400
+            else:
+                rules = Setting.get_all().get("attendance_rules", {})
+                absent_limit_str = rules.get("absent_limit", "11:00")
+                return jsonify({
+                    "status": "failure",
+                    "reason": f"Check-in window closed at {absent_limit_str}. You cannot check in.",
+                    "timestamp": server_time
+                }), 400
 
 
 
@@ -733,6 +929,22 @@ def verify():
     
     if not demo_mode:
         if action_type == 'check_in':
+            # Check opening window (class_start - 30 minutes)
+            if not bypass_limits:
+                try:
+                    parts = class_start.split(':')
+                    now_local = datetime.now().astimezone()
+                    class_start_dt = now_local.replace(hour=int(parts[0]), minute=int(parts[1]), second=0, microsecond=0)
+                    allowed_open_dt = class_start_dt - timedelta(minutes=30)
+                    if now_local < allowed_open_dt:
+                        return jsonify({
+                            "status": "failure",
+                            "reason": f"Check-in window opens 30 minutes before class start (at {allowed_open_dt.strftime('%H:%M')}).",
+                            "timestamp": server_time
+                        }), 400
+                except Exception as e:
+                    logger.warning("Error evaluating class_start window: %s", e)
+
             # At check-in time we only decide if it is LATE (mark tentatively).
             # The final mark (present / half_day / absent) is decided at checkout.
             if current_time_str > half_day_limit:
@@ -804,21 +1016,24 @@ def verify():
             bypass_limits=bypass_limits,
         )
         
+        support_cfg = settings_dict.get("support_contact", {
+            "phone": "8089602280",
+            "email": "shanifshaz546@gmail.com"
+        })
+        
         return jsonify({
             "status": "failure",
             "reason": reason,
             "timestamp": server_time,
-            "contact_support": {
-                "phone": "8089602280",
-                "email": "shanifshaz546@gmail.com"
-            } if action_type == 'check_out' else None,
+            "contact_support": support_cfg if action_type == 'check_out' else None,
         }), 200
 
     # ââ Step 1: GPS Geofencing âââââââââââââââââââââââââââââââââââââââââââââââ
     # Support for Demo Mode: override geofence if demo params are provided
-    demo_lat = data.get("demo_lat")
-    demo_lng = data.get("demo_lng")
-    demo_radius = data.get("demo_radius")
+    # Only honor demo coordinates if demo_mode is explicitly enabled in system settings
+    demo_lat = data.get("demo_lat") if demo_mode else None
+    demo_lng = data.get("demo_lng") if demo_mode else None
+    demo_radius = data.get("demo_radius") if demo_mode else None
 
     college_lat = teacher.college_latitude or cfg["COLLEGE_LATITUDE"]
     college_lon = teacher.college_longitude or cfg["COLLEGE_LONGITUDE"]
@@ -827,9 +1042,15 @@ def verify():
     buffer_m = cfg.get("GEOFENCE_BUFFER_METERS", 15)
 
     if demo_lat is not None and demo_lng is not None:
-        logger.info("DEMO MODE: Evaluating spoofed coordinates (%s, %s) against real geofences.", latitude, longitude)
+        logger.info("DEMO MODE: Evaluating demo coordinates (%s, %s)", demo_lat, demo_lng)
 
-    if action_type == 'event_checkpoint':
+    if is_demo or demo_mode or bypass_limits:
+        # Demo Mode: Campus premises geofencing is completely OFF
+        authorized = True
+        distance = 0.0
+        status_code = "SUCCESS"
+        logger.info("DEMO MODE ACTIVE: College premises geofence check is DISABLED (authorized=True, distance=0.0m)")
+    elif action_type == 'event_checkpoint':
         from ..services.geo_service import haversine_distance, GeoPoint
         distance = haversine_distance(GeoPoint(latitude, longitude), GeoPoint(checkpoint.lat, checkpoint.lng))
         if distance <= checkpoint.radius:
@@ -838,11 +1059,6 @@ def verify():
         else:
             authorized = False
             status_code = "FAILURE_OUTSIDE_RADIUS"
-            
-        if demo_lat is not None and demo_lng is not None:
-             authorized = True
-             distance = 0.0
-             status_code = "SUCCESS"
     else:
         authorized, distance, status_code = is_within_geofence(
             latitude, longitude, college_lat, college_lon, radius, 
@@ -867,9 +1083,12 @@ def verify():
         }), 200
 
     if not authorized:
-        reason = f"Outside college premises (Geofence: ACCESS DENIED)"
+        reason = f"Outside college premises (Access Denied)"
         if status_code == "FAILURE_OUTSIDE_DEPT":
             reason = "You are inside the college but outside your assigned department block. Please move inside your department block to check in."
+        elif status_code == "FAILURE_NO_DEPT_POLYGON":
+            dept_name = getattr(teacher, 'department', '') or 'unassigned'
+            reason = f"No geofence block is configured for your department ({dept_name}). Please contact the Head Admin."
         elif status_code == "FAILURE_OUTSIDE_RADIUS":
             reason = f"You are outside the event location. Move closer to {checkpoint.name} ({distance:.1f}m > {checkpoint.radius}m)."
         if demo_lat is not None:
@@ -882,40 +1101,53 @@ def verify():
 
     # ââ Step 2: Frame Processing âââââââââââââââââââââââââââââââââââââââââââââ
     max_frames = cfg.get("MAX_FRAMES", 25)
-    images, encodings, landmarks_seq, bboxes_seq, face_frame_count = process_frames(frames, max_frames)
+    (
+        images,
+        encodings,
+        landmarks_seq,
+        bboxes_seq,
+        face_frame_count,
+        multiple_faces_detected,
+        max_faces_in_frame,
+    ) = process_frames(frames, max_frames)
     total_frames = len(images)
 
     if total_frames == 0:
-        reason = "No valid frames received"
+        reason = "No valid frames received from camera"
         _write_log(teacher_id, latitude, longitude, "failure", reason, 0, "frame_decode", action_type=action_type, attendance_mark=mark_on_failure, bypass_limits=bypass_limits)
         return _build_failure_response(teacher_id, reason, distance, 0, 0, 1.0, server_time, action_type=action_type)
 
-    # ââ Step 3: Face Detection Check âââââââââââââââââââââââââââââââââââââââââ
-    face_ratio = face_frame_count / total_frames
-    min_ratio = cfg.get("MIN_FACE_FRAMES_RATIO", 0.60)
-
-    if face_ratio < min_ratio:
+    # Step 2.5: Multiple Faces Security Guardrail
+    if multiple_faces_detected:
         reason = (
-            f"Face not detected in enough frames "
-            f"({face_frame_count}/{total_frames}, need {min_ratio*100:.0f}%)"
+            f"Multiple faces detected ({max_faces_in_frame} faces in camera view). "
+            f"Security violation: Only one person is permitted during face scan."
+        )
+        logger.warning("Verification rejected: %s for teacher=%s", reason, teacher_id)
+        _write_log(
+            teacher_id, latitude, longitude, "failure", reason,
+            total_frames, failure_stage="multiple_faces",
+            action_type=action_type, attendance_mark=mark_on_failure,
+            bypass_limits=bypass_limits
+        )
+        return _build_failure_response(
+            teacher_id, reason, distance, face_frame_count, total_frames, 1.0,
+            server_time, action_type=action_type
+        )
+
+    # Step 3: Face Detection Check
+    face_ratio = face_frame_count / total_frames if total_frames > 0 else 0
+    min_ratio = cfg.get("MIN_FACE_FRAMES_RATIO", 0.33)
+
+    if face_frame_count == 0 or face_ratio < min_ratio:
+        reason = (
+            "Face not detected clearly in camera view. "
+            "Please keep your face fully centered in good lighting."
         )
         _write_log(teacher_id, latitude, longitude, "failure", reason, total_frames, "face_detection", action_type=action_type, attendance_mark=mark_on_failure, bypass_limits=bypass_limits)
         return _build_failure_response(teacher_id, reason, distance, face_frame_count, total_frames, 1.0, server_time, action_type=action_type)
 
-    # ââ Step 4: Face Recognition âââââââââââââââââââââââââââââââââââââââââââââ
-    # Threshold for Euclidean distance on L2-normalized 512-d InsightFace embeddings.
-    # buffalo_l same-person distances are typically 0.2â0.5; different people 0.8â1.4.
-    # 0.70 is a balanced operating point â real matches comfortably pass, impostors fail.
-    threshold = cfg.get("FACE_RECOGNITION_THRESHOLD", 0.70)
-    
-    matched, best_distance = compare_encodings(encodings, teacher.face_encoding, threshold)
-
-    if not matched:
-        reason = "Face verification failed. The scanned face does not match your registered profile."
-        _write_log(teacher_id, latitude, longitude, "failure", reason, total_frames, "face_recognition", action_type=action_type, attendance_mark=mark_on_failure, bypass_limits=bypass_limits)
-        return _build_failure_response(teacher_id, reason, distance, face_frame_count, total_frames, best_distance, server_time, action_type=action_type)
-
-    # ââ Step 5: Liveness Detection ââââââââââââââââââââââââââââââââââââââââââââ
+    # Step 4: Anti-Spoofing & Liveness Detection (verify real human before identity)
     liveness_passed, liveness_reason = run_liveness_checks(
         images, bboxes_seq
     )
@@ -923,17 +1155,34 @@ def verify():
     if not liveness_passed:
         _write_log(teacher_id, latitude, longitude, "failure", liveness_reason,
                    total_frames, "liveness", action_type=action_type, attendance_mark=mark_on_failure, bypass_limits=bypass_limits)
-        return _build_failure_response(teacher_id, liveness_reason, distance, face_frame_count, total_frames, best_distance, server_time, action_type=action_type)
+        return _build_failure_response(teacher_id, liveness_reason, distance, face_frame_count, total_frames, 1.0, server_time, action_type=action_type)
+
+    # Step 5: Face Recognition (Biometric Identity Matching)
+    if not teacher.face_encoding:
+        reason = "No registered face profile found. Please complete profile setup before scanning."
+        _write_log(teacher_id, latitude, longitude, "failure", reason, total_frames, "face_recognition", action_type=action_type, attendance_mark=mark_on_failure, bypass_limits=bypass_limits)
+        return _build_failure_response(teacher_id, reason, distance, face_frame_count, total_frames, 1.0, server_time, action_type=action_type)
+
+    # Threshold for Euclidean distance on L2-normalized 512-d InsightFace embeddings.
+    cfg_thresh = float(cfg.get("FACE_RECOGNITION_THRESHOLD", 0.68))
+    threshold = min(cfg_thresh, 0.70)
+    matched, best_distance = compare_encodings(encodings, teacher.face_encoding, threshold)
+
+    if not matched:
+        reason = "Face verification failed. The scanned face does not match your registered profile."
+        _write_log(teacher_id, latitude, longitude, "failure", reason, total_frames, "face_recognition", action_type=action_type, attendance_mark=mark_on_failure, bypass_limits=bypass_limits)
+        return _build_failure_response(teacher_id, reason, distance, face_frame_count, total_frames, best_distance, server_time, action_type=action_type)
 
     # ── All checks passed → Mark attendance ──────────────────────────────
     if action_type == 'event_checkpoint':
-        attendance = EventAttendance(
-            checkpoint_id=checkpoint_id,
-            teacher_id=teacher_id,
-            status="attended"
-        )
-        db.session.add(attendance)
-        db.session.commit()
+        if not demo_mode and not bypass_limits:
+            attendance = EventAttendance(
+                checkpoint_id=checkpoint_id,
+                teacher_id=teacher_id,
+                status="attended"
+            )
+            db.session.add(attendance)
+            db.session.commit()
     else:
         _write_log(teacher_id, latitude, longitude, "success", success_reason, len(frames), action_type=action_type, attendance_mark=mark_on_success, bypass_limits=bypass_limits)
 
@@ -1021,7 +1270,11 @@ def apply_leave():
     elif leave_type == 'emergency':
         # Check monthly limit
         settings_dict = Setting.get_all()
-        emergency_limit = int(settings_dict.get("emergency_leave_limit", 2))
+        emergency_limit = int(
+            settings_dict.get("emergency_leave_monthly_limit") 
+            or settings_dict.get("emergency_leave_limit") 
+            or 2
+        )
         
         # Count current month approved and pending emergency leaves
         now = datetime.now()

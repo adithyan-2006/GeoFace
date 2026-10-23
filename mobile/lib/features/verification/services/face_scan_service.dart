@@ -3,7 +3,7 @@ import 'dart:math' show sqrt;
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart' show Size, Rect;
-import 'package:flutter/services.dart' show WriteBuffer;
+import '../../../core/network/api_service.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 
 /// Detailed result from a single analysis frame.
@@ -11,6 +11,10 @@ class FaceScanStatus {
   final bool faceDetected;
   final bool goodLighting;
   final bool faceCentered;
+  final bool singleFace;
+  final bool multipleFaces;
+  final int faceCount;
+  final bool facingCamera;
 
   /// Human-readable hint for why a check is failing.
   final String? hint;
@@ -19,14 +23,24 @@ class FaceScanStatus {
     this.faceDetected = false,
     this.goodLighting = false,
     this.faceCentered = false,
+    this.singleFace = false,
+    this.multipleFaces = false,
+    this.faceCount = 0,
+    this.facingCamera = false,
     this.hint,
   });
 
-  bool get allGood => faceDetected && goodLighting && faceCentered;
+  bool get allGood =>
+      faceDetected &&
+      goodLighting &&
+      faceCentered &&
+      singleFace &&
+      facingCamera &&
+      !multipleFaces;
 
   @override
   String toString() =>
-      'FaceScanStatus(detected=$faceDetected, lit=$goodLighting, centered=$faceCentered, hint=$hint)';
+      'FaceScanStatus(detected=$faceDetected, lit=$goodLighting, centered=$faceCentered, single=$singleFace, multi=$multipleFaces, count=$faceCount, facing=$facingCamera, hint=$hint)';
 }
 
 /// Robust multi-layer pre-scan gate using Google ML Kit Face Detection.
@@ -57,21 +71,79 @@ class FaceScanService {
   bool _isProcessing = false;
 
   /// Consecutive all-good frames needed before reporting ready.
-  static const int stabilityRequired = 5;
+  /// Relaxed to 2 frames for smooth, snappy user experience (~0.5 - 0.8s)
+  static const int stabilityRequired = 2;
 
   int _consecutivePassing = 0;
   FaceScanStatus _lastStatus = const FaceScanStatus();
 
   int get consecutivePassing => _consecutivePassing;
+  bool get isProcessing => _isProcessing;
+
+  /// Fast real-time frame quality check for Web via backend pre-check API
+  Future<FaceScanStatus> analyzeWebBase64(String base64Jpeg) async {
+    if (_isProcessing) return _lastStatus;
+    _isProcessing = true;
+
+    try {
+      final res = await ApiService.instance.preCheckFace(base64Jpeg);
+      if (res.success && res.data != null) {
+        final data = res.data!;
+        final bool faceDetected = data['face_detected'] == true;
+        final bool goodLighting = data['good_lighting'] == true;
+        final bool faceCentered = data['face_centered'] == true;
+        final bool facingCamera = data['facing_camera'] == true;
+        final bool singleFace = data['single_face'] == true;
+        final bool multipleFaces = data['multiple_faces'] == true;
+        final int faceCount = data['face_count'] ?? (faceDetected ? 1 : 0);
+        final String? hint = data['hint'];
+
+        final bool allGood = faceDetected &&
+            goodLighting &&
+            faceCentered &&
+            facingCamera &&
+            singleFace &&
+            !multipleFaces;
+
+        if (allGood) {
+          _consecutivePassing++;
+        } else {
+          _consecutivePassing = 0;
+        }
+
+        final status = FaceScanStatus(
+          faceDetected: faceDetected,
+          goodLighting: goodLighting,
+          faceCentered: faceCentered,
+          facingCamera: facingCamera,
+          singleFace: singleFace,
+          multipleFaces: multipleFaces,
+          faceCount: faceCount,
+          hint: hint,
+        );
+        _lastStatus = status;
+        return status;
+      } else {
+        _consecutivePassing = 0;
+        return _lastStatus;
+      }
+    } catch (e) {
+      debugPrint('[FaceScanService] analyzeWebBase64 error: $e');
+      _consecutivePassing = 0;
+      return _lastStatus;
+    } finally {
+      _isProcessing = false;
+    }
+  }
 
   void init() {
     if (kIsWeb) return;
     _detector = FaceDetector(
       options: FaceDetectorOptions(
-        performanceMode: FaceDetectorMode.accurate,
+        performanceMode: FaceDetectorMode.fast,
         enableClassification: true, // provides eye-open probability
         enableTracking: true,
-        minFaceSize: 0.35, // at least 35 % of shorter image dimension
+        minFaceSize: 0.15, // Relaxed from 0.35: allows comfortable arm's length distance
       ),
     );
     _consecutivePassing = 0;
@@ -80,8 +152,7 @@ class FaceScanService {
   Future<FaceScanStatus> analyze(
       CameraImage image, CameraDescription cam) async {
     if (kIsWeb) {
-      return const FaceScanStatus(
-          faceDetected: true, goodLighting: true, faceCentered: true);
+      return _lastStatus;
     }
     if (_isProcessing || _detector == null) return _lastStatus;
     _isProcessing = true;
@@ -98,8 +169,54 @@ class FaceScanService {
           cam.sensorOrientation == 90 || cam.sensorOrientation == 270;
       final double effectiveW = sensorRotated ? imgH : imgW;
       final double effectiveH = sensorRotated ? imgW : imgH;
+      final frameArea = effectiveW * effectiveH;
 
       if (faces.isEmpty) {
+        if (_consecutivePassing > 0) _consecutivePassing = 0;
+        final brightResult = _checkLightingMultiZone(
+            image, null, imgW, imgH, sensorRotated);
+        final status = FaceScanStatus(
+          faceDetected: false,
+          goodLighting: brightResult.passed,
+          faceCentered: false,
+          singleFace: false,
+          multipleFaces: false,
+          faceCount: 0,
+          facingCamera: false,
+          hint: brightResult.passed
+              ? 'Position your face in the camera circle'
+              : (brightResult.hint ?? 'Too dark — move to a brighter, evenly-lit area'),
+        );
+        _lastStatus = status;
+        return status;
+      }
+
+      // Filter out tiny false positive noise detections (< 1.5% of frame area)
+      final validFaces = faces.where((f) {
+        final a = f.boundingBox.width * f.boundingBox.height;
+        return (a / frameArea) >= 0.015;
+      }).toList();
+
+      // ── MULTI-FACE SECURITY GUARDRAIL ──────────────────────────────────────
+      if (validFaces.length > 1) {
+        _consecutivePassing = 0; // Hard reset stability counter immediately
+        final brightResult = _checkLightingMultiZone(
+            image, null, imgW, imgH, sensorRotated);
+        final status = FaceScanStatus(
+          faceDetected: true,
+          goodLighting: brightResult.passed,
+          faceCentered: false,
+          singleFace: false,
+          multipleFaces: true,
+          faceCount: validFaces.length,
+          facingCamera: false,
+          hint: 'Multiple faces detected (${validFaces.length})! Only 1 person allowed',
+        );
+        _lastStatus = status;
+        return status;
+      }
+
+      if (validFaces.isEmpty) {
         _consecutivePassing = 0;
         final brightResult = _checkLightingMultiZone(
             image, null, imgW, imgH, sensorRotated);
@@ -107,73 +224,94 @@ class FaceScanService {
           faceDetected: false,
           goodLighting: brightResult.passed,
           faceCentered: false,
-          hint: 'No face detected — position your full face in frame',
+          singleFace: false,
+          multipleFaces: false,
+          faceCount: 0,
+          facingCamera: false,
+          hint: brightResult.passed
+              ? 'Move closer to the camera'
+              : (brightResult.hint ?? 'Too dark — move to a brighter, evenly-lit area'),
         );
         _lastStatus = status;
         return status;
       }
 
-      // Use largest face
-      final face = faces.reduce((a, b) =>
-          (a.boundingBox.width * a.boundingBox.height) >
-                  (b.boundingBox.width * b.boundingBox.height)
-              ? a
-              : b);
-
+      // Exactly one valid face
+      final face = validFaces.first;
       final box = face.boundingBox;
 
-      // ── 1. Face quality ──────────────────────────────────────────────────
+      // ── 1. Face quality & Pose check ─────────────────────────────────────
       final String? faceHint =
           _faceQualityHint(face, box, effectiveW, effectiveH);
       final bool faceGood = faceHint == null;
+
+      final yaw = face.headEulerAngleY ?? 0.0;
+      final pitch = face.headEulerAngleX ?? 0.0;
+      final roll = face.headEulerAngleZ ?? 0.0;
+      final bool facingCamera =
+          yaw.abs() <= 20.0 && pitch.abs() <= 18.0 && roll.abs() <= 16.0;
 
       // ── 2. Multi-zone lighting ───────────────────────────────────────────
       final LightingResult lighting =
           _checkLightingMultiZone(image, box, imgW, imgH, sensorRotated);
       final bool lit = lighting.passed;
 
-      // ── 3. Centering — tighter: 40-60% H, 35-65% V ──────────────────────
+      // ── 3. Centering inside the oval viewfinder ──────────────────────────
+      // Viewfinder oval is centered at H: 50%, V: 45%
       final faceCx = (box.left + box.width / 2) / effectiveW;
       final faceCy = (box.top + box.height / 2) / effectiveH;
       final bool centered =
-          faceCx >= 0.40 && faceCx <= 0.60 && faceCy >= 0.35 && faceCy <= 0.65;
+          faceCx >= 0.32 && faceCx <= 0.68 && faceCy >= 0.22 && faceCy <= 0.68;
 
-      // ── Hint priority: face first, then lighting, then centering ─────────
+      // ── Hint priority: Face quality -> Centering -> Lighting -> Pose ─────
       String? hint;
       if (!faceGood) {
         hint = faceHint;
-      } else if (!lit) {
-        hint = lighting.hint;
       } else if (!centered) {
-        final String h = faceCx < 0.40
+        final String h = faceCx < 0.32
             ? 'move right'
-            : faceCx > 0.60
+            : faceCx > 0.68
                 ? 'move left'
                 : '';
-        final String v = faceCy < 0.35
+        final String v = faceCy < 0.22
             ? 'move down'
-            : faceCy > 0.65
+            : faceCy > 0.68
                 ? 'move up'
                 : '';
         final parts = [h, v].where((s) => s.isNotEmpty).join(' & ');
-        hint = 'Centre your face — $parts';
+        hint = parts.isNotEmpty
+            ? 'Centre your face ($parts)'
+            : 'Keep face centered in circle';
+      } else if (!lit) {
+        hint = lighting.hint;
+      } else if (!facingCamera) {
+        if (yaw.abs() > 24.0) {
+          hint = 'Face the camera directly';
+        } else if (pitch.abs() > 22.0) {
+          hint = 'Hold phone level with face';
+        } else {
+          hint = 'Keep your head upright';
+        }
       }
 
-      final allPass = faceGood && lit && centered;
+      final allPass = faceGood && lit && centered && facingCamera;
 
-      // Hard reset on any failure — no decay tolerance
       if (allPass) {
         _consecutivePassing++;
       } else {
-        _consecutivePassing = 0;
+        if (_consecutivePassing > 0) _consecutivePassing = 0;
       }
 
       final stableGood = _consecutivePassing >= stabilityRequired;
 
       final status = FaceScanStatus(
-        faceDetected: stableGood ? true : faceGood,
-        goodLighting: stableGood ? true : lit,
-        faceCentered: stableGood ? true : centered,
+        faceDetected: faceGood,
+        goodLighting: lit,
+        faceCentered: centered,
+        singleFace: true,
+        multipleFaces: false,
+        faceCount: 1,
+        facingCamera: facingCamera,
         hint: stableGood ? null : hint,
       );
       _lastStatus = status;
@@ -194,49 +332,44 @@ class FaceScanService {
     final faceArea = box.width * box.height;
     final faceRatio = faceArea / frameArea;
 
-    // Too small — too far from camera
-    if (faceRatio < 0.14) {
-      return 'Move closer — face is too small';
+    // Face ratio: minimum 0.07 (rejects distant faces) to 0.78 (rejects overly close)
+    if (faceRatio < 0.07) {
+      return 'Move slightly closer';
     }
 
-    // Too large — too close to camera (face fills > 70 % of frame)
-    if (faceRatio > 0.70) {
-      return 'Move back — face is too close';
+    if (faceRatio > 0.78) {
+      return 'Move slightly back';
     }
 
-    // Face clipped at any edge (must have ≥ 8 px margin on all sides)
-    const edge = 8.0;
+    // Face edge margin: minimum 3px from borders
+    const edge = 3.0;
     if (box.left < edge ||
         box.top < edge ||
         box.right > frameW - edge ||
         box.bottom > frameH - edge) {
-      return 'Face is clipped — centre fully in frame';
+      return 'Keep full face inside frame';
     }
 
-    // Head pose — yaw ±15°, pitch ±12°
+    // Head pose
     final yaw = face.headEulerAngleY;
     final pitch = face.headEulerAngleX;
+    final roll = face.headEulerAngleZ;
 
-    if (yaw != null && yaw.abs() > 15.0) {
-      return 'Face the camera directly — too much side rotation';
+    if (yaw != null && yaw.abs() > 20.0) {
+      return 'Face the camera directly';
     }
-    if (pitch != null && pitch.abs() > 12.0) {
-      return 'Hold phone level — too much up/down tilt';
+    if (pitch != null && pitch.abs() > 18.0) {
+      return 'Hold phone level with your face';
+    }
+    if (roll != null && roll.abs() > 16.0) {
+      return 'Keep your head upright';
     }
 
-    // Eye openness — both eyes must be clearly open (≥ 0.70 probability)
+    // Eye openness
     final leftEye = face.leftEyeOpenProbability;
     final rightEye = face.rightEyeOpenProbability;
-    if (leftEye != null && leftEye < 0.70) {
-      return 'Open both eyes fully';
-    }
-    if (rightEye != null && rightEye < 0.70) {
-      return 'Open both eyes fully';
-    }
-
-    // Tracking stability — trackingId null means detector isn't confident
-    if (face.trackingId == null) {
-      return 'Hold still — face not yet tracked';
+    if (leftEye != null && leftEye < 0.20 && rightEye != null && rightEye < 0.20) {
+      return 'Please open your eyes';
     }
 
     return null;
@@ -301,27 +434,27 @@ class FaceScanService {
         }
         if (count == 0) return LightingResult.pass();
         final mean = sum / count;
-        // Each zone must be 90–210
-        if (mean < 90) {
+        // Each zone must be 58–235 (ensures proper illumination for facial landmarks)
+        if (mean < 58) {
           return LightingResult.fail(
-              'Too dark — move to a brighter area');
+              'Too dark — move to a brighter, evenly-lit area');
         }
-        if (mean > 210) {
+        if (mean > 235) {
           return LightingResult.fail(
-              'Too bright / overexposed — reduce glare');
+              'Too bright — avoid direct glare');
         }
         zoneMeans.add(mean);
       }
 
-      // Zone uniformity: max difference ≤ 60 (catches harsh side-lighting)
+      // Zone uniformity: max difference ≤ 75
       final zoneMax = zoneMeans.reduce((a, b) => a > b ? a : b);
       final zoneMin = zoneMeans.reduce((a, b) => a < b ? a : b);
-      if (zoneMax - zoneMin > 60) {
+      if (zoneMax - zoneMin > 75) {
         return LightingResult.fail(
-            'Uneven lighting — face a uniform light source');
+            'Uneven lighting — face the light source');
       }
 
-      // Contrast: overall stdDev ≥ 22 (real skin texture vs. flat printout)
+      // Contrast: overall stdDev ≥ 16
       if (totalCount == 0) return LightingResult.pass();
       final overallMean = totalSum / totalCount;
       double sqSum = 0;
@@ -335,14 +468,14 @@ class FaceScanService {
         }
       }
       final stdDev = sqrt(sqSum / totalCount);
-      if (stdDev < 22) {
+      if (stdDev < 16) {
         return LightingResult.fail(
-            'Low contrast — ensure your face is well-lit');
+            'Low contrast — ensure face is lit');
       }
 
       return LightingResult.pass();
     } catch (_) {
-      return LightingResult.pass();
+      return LightingResult.fail('Ensure good camera lighting');
     }
   }
 
@@ -355,13 +488,24 @@ class FaceScanService {
         sum += bytes[i] & 0xFF;
         count++;
       }
-      if (count == 0) return LightingResult.pass();
+      if (count == 0) return LightingResult.fail('Too dark — move to a brighter, evenly-lit area');
       final avg = sum / count;
-      if (avg < 70) return LightingResult.fail('Too dark — find better lighting');
-      if (avg > 220) return LightingResult.fail('Too bright / overexposed');
+      if (avg < 55) return LightingResult.fail('Too dark — move to a brighter, evenly-lit area');
+      if (avg > 235) return LightingResult.fail('Too bright / overexposed');
+
+      double sqSum = 0;
+      for (int i = 0; i < bytes.length; i += step) {
+        final diff = (bytes[i] & 0xFF) - avg;
+        sqSum += diff * diff;
+      }
+      final stdDev = sqrt(sqSum / count);
+      if (stdDev < 16) {
+        return LightingResult.fail('Low contrast — ensure face is lit');
+      }
+
       return LightingResult.pass();
     } catch (_) {
-      return LightingResult.pass();
+      return LightingResult.fail('Too dark — find better lighting');
     }
   }
 

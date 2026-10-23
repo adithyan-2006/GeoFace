@@ -5,8 +5,16 @@
   <meta charset="UTF-8" />
   <link rel="icon" type="image/png" href="favicon.png" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script>
+    (function() {
+      const saved = localStorage.getItem('geoface_admin_theme');
+      const prefersLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+      document.documentElement.setAttribute('data-theme', saved || (prefersLight ? 'light' : 'dark'));
+    })();
+  </script>
+
   <title>GeoFace Admin — Faculty</title>
-  <link rel="stylesheet" href="css/styles.css?v=9" />
+  <link rel="stylesheet" href="css/styles.css?v=2026_6" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
@@ -212,7 +220,17 @@
     </div>
     
     <div class="navbar-right">
-      <div class="nav-bell" onclick="window.location.href='alerts.html'">
+            <!-- Theme Toggle Pill -->
+      <button class="nav-theme-toggle" id="nav-theme-toggle" aria-label="Toggle Theme" title="Switch Theme (Light / Dark)" onclick="toggleAdminTheme()">
+        <svg class="theme-icon sun-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <circle cx="12" cy="12" r="4.5"/>
+          <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41m14.14-14.14l-1.41 1.41"/>
+        </svg>
+        <svg class="theme-icon moon-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+      </button>
+<div class="nav-bell" onclick="window.location.href='alerts.html'">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
           <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" />
         </svg>
@@ -367,30 +385,50 @@
       <div id="register-success" class="success-banner" style="display:none;"></div>
 
 
-      <!-- Webcam face capture (Moved to Top) -->
-      <div class="form-group" id="reg-face-section" style="text-align:center;">
-        <div class="webcam-box" style="display:inline-flex; flex-direction:column; align-items:center;">
-          <video id="reg-webcam" autoplay muted playsinline
-            style="display:none; width:120px; height:120px; object-fit:cover; border-radius:50%; border:3px solid var(--primary-color); box-shadow: 0 4px 12px rgba(0,0,0,0.15); margin-bottom: 8px;"></video>
+      <!-- Webcam face capture & Biometric Enrollment Station -->
+      <div class="form-group" id="reg-face-section" style="text-align:center; margin-bottom: 20px;">
+        <div class="webcam-box" style="display:inline-flex; flex-direction:column; align-items:center; width:100%;">
+          <div style="position:relative; width:170px; height:170px; margin:0 auto 10px;">
+            <video id="reg-webcam" autoplay muted playsinline
+              style="display:none; width:170px; height:170px; object-fit:cover; border-radius:50%; border:3px solid var(--primary); box-shadow: 0 4px 20px rgba(124, 58, 237, 0.25);"></video>
+            
+            <img id="reg-face-preview" src="" alt="Enrolled Face"
+              style="display:none; width:170px; height:170px; object-fit:cover; border-radius:50%; border:3px solid #10b981; box-shadow: 0 4px 20px rgba(16, 185, 129, 0.25);" />
+
+            <div id="webcam-placeholder" class="webcam-placeholder" onclick="startWebcam()"
+              style="width:170px; height:170px; border-radius:50%; cursor:pointer; background: var(--surface-2); display:flex; flex-direction:column; align-items:center; justify-content:center; border: 2px dashed var(--border); transition: all 0.2s;">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+                style="width:34px;height:34px;color:var(--text-muted); margin-bottom:6px;">
+                <path stroke-linecap="round" stroke-linejoin="round"
+                  d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z" />
+                <path stroke-linecap="round" stroke-linejoin="round"
+                  d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0zM18.75 10.5h.008v.008h-.008V10.5z" />
+              </svg>
+              <span style="font-size:12px; color:var(--text-muted); font-weight:500;">Open Webcam</span>
+            </div>
+
+            <div id="webcam-hud-guide" style="display:none; position:absolute; inset:10px; border:1.5px dashed rgba(255,255,255,0.35); border-radius:50%; pointer-events:none;"></div>
+          </div>
+
           <canvas id="reg-canvas" style="display:none;"></canvas>
-          <div id="webcam-placeholder" class="webcam-placeholder" onclick="startWebcam()"
-            style="width:120px; height:120px; border-radius:50%; margin-bottom: 8px; cursor:pointer; background: var(--surface-2); display:flex; flex-direction:column; align-items:center; justify-content:center; border: 2px dashed var(--border);">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
-              style="width:28px;height:28px;color:var(--text-muted)">
-              <path stroke-linecap="round" stroke-linejoin="round"
-                d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z" />
-              <path stroke-linecap="round" stroke-linejoin="round"
-                d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0zM18.75 10.5h.008v.008h-.008V10.5z" />
-            </svg>
+
+          <div id="webcam-quality-pill" style="display:none; align-items:center; gap:6px; padding:4px 12px; border-radius:20px; font-size:11.5px; font-weight:600; margin-bottom:8px; border:1px solid rgba(255,255,255,0.1); background:rgba(255,255,255,0.05); color:var(--text-muted);">
+            <span id="pill-indicator" style="display:inline-block; width:6px; height:6px; border-radius:50%; background:#f59e0b;"></span>
+            <span id="pill-text">Evaluating lighting…</span>
           </div>
-          <div id="encoding-badge" class="badge badge--success" style="display:none;margin-top:8px;">✓ Face Captured
+
+          <div id="reg-face-error" class="error-banner" style="display:none; margin-bottom:10px; width:100%; max-width:380px; text-align:left; font-size:12px;"></div>
+
+          <div id="encoding-badge" class="badge badge--success" style="display:none; margin-bottom:8px; padding:4px 12px; font-size:12px;">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="display:inline-block; vertical-align:middle; margin-right:4px;"><polyline points="20 6 9 17 4 12"></polyline></svg>
+            Biometric Quality: Optimal Reference
           </div>
-          <div style="display:flex;gap:8px;margin-top:10px;">
+
+          <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
             <button class="btn-secondary btn-sm" id="btn-start-cam" onclick="startWebcam()">Open Camera</button>
-            <button class="btn-primary btn-sm" id="btn-capture" onclick="captureFace()" style="display:none;">Capture
-              Face</button>
-            <button class="btn-secondary btn-sm" id="btn-stop-cam" onclick="stopWebcam()"
-              style="display:none;">Stop</button>
+            <button class="btn-primary btn-sm" id="btn-capture" onclick="captureFace()" style="display:none;">Capture Photo</button>
+            <button class="btn-secondary btn-sm" id="btn-retake-cam" onclick="retakeWebcam()" style="display:none;">Retake</button>
+            <button class="btn-secondary btn-sm" id="btn-stop-cam" onclick="stopWebcam()" style="display:none;">Stop</button>
           </div>
         </div>
       </div>
@@ -957,6 +995,15 @@
       setUiverseSelectValue('reg-department', '');
       document.getElementById('register-error').style.display = 'none';
       document.getElementById('register-success').style.display = 'none';
+      const preview = document.getElementById('reg-face-preview');
+      if (preview) preview.style.display = 'none';
+      const faceErr = document.getElementById('reg-face-error');
+      if (faceErr) faceErr.style.display = 'none';
+      const btnRetake = document.getElementById('btn-retake-cam');
+      if (btnRetake) btnRetake.style.display = 'none';
+      document.getElementById('encoding-badge').style.display = 'none';
+      capturedEncoding = null;
+      capturedProfilePic = null;
       document.getElementById('register-modal').style.display = 'flex';
     }
     function hideRegisterModal() {
@@ -965,6 +1012,12 @@
       capturedEncoding = null;
       capturedProfilePic = null;
       document.getElementById('encoding-badge').style.display = 'none';
+      const preview = document.getElementById('reg-face-preview');
+      if (preview) preview.style.display = 'none';
+      const faceErr = document.getElementById('reg-face-error');
+      if (faceErr) faceErr.style.display = 'none';
+      const btnRetake = document.getElementById('btn-retake-cam');
+      if (btnRetake) btnRetake.style.display = 'none';
     }
 
     function showImportModal() {
@@ -1023,38 +1076,157 @@
       btn.textContent = 'Upload';
     }
 
+    let webcamAnalyzerTimer = null;
+
     async function startWebcam() {
-      webcamStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } });
+      const errEl = document.getElementById('reg-face-error');
+      if (errEl) errEl.style.display = 'none';
+
+      try {
+        webcamStream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: 'user',
+            width: { ideal: 640 },
+            height: { ideal: 640 }
+          }
+        });
+        const video = document.getElementById('reg-webcam');
+        video.srcObject = webcamStream;
+        video.style.display = 'block';
+
+        document.getElementById('reg-face-preview').style.display = 'none';
+        document.getElementById('webcam-placeholder').style.display = 'none';
+        document.getElementById('webcam-hud-guide').style.display = 'block';
+        document.getElementById('webcam-quality-pill').style.display = 'inline-flex';
+        document.getElementById('btn-start-cam').style.display = 'none';
+        document.getElementById('btn-capture').style.display = 'inline-flex';
+        document.getElementById('btn-stop-cam').style.display = 'inline-flex';
+        document.getElementById('btn-retake-cam').style.display = 'none';
+        document.getElementById('encoding-badge').style.display = 'none';
+
+        if (webcamAnalyzerTimer) clearInterval(webcamAnalyzerTimer);
+        webcamAnalyzerTimer = setInterval(analyzeWebcamFrame, 200);
+      } catch (err) {
+        console.error('Camera access error:', err);
+        if (errEl) {
+          errEl.textContent = 'Could not access webcam. Please ensure camera permissions are allowed.';
+          errEl.style.display = 'block';
+        }
+      }
+    }
+
+    function analyzeWebcamFrame() {
       const video = document.getElementById('reg-webcam');
-      video.srcObject = webcamStream;
-      video.style.display = 'block';
-      document.getElementById('webcam-placeholder').style.display = 'none';
-      document.getElementById('btn-start-cam').style.display = 'none';
-      document.getElementById('btn-capture').style.display = 'inline-flex';
-      document.getElementById('btn-stop-cam').style.display = 'inline-flex';
+      if (!video || video.readyState < 2) return;
+
+      const canvas = document.getElementById('reg-canvas');
+      const ctx = canvas.getContext('2d');
+      const SAMPLE = 120;
+      canvas.width = SAMPLE;
+      canvas.height = SAMPLE;
+
+      try {
+        const size = Math.min(video.videoWidth, video.videoHeight);
+        const startX = (video.videoWidth - size) / 2;
+        const startY = (video.videoHeight - size) / 2;
+        ctx.drawImage(video, startX, startY, size, size, 0, 0, SAMPLE, SAMPLE);
+
+        const imgData = ctx.getImageData(0, 0, SAMPLE, SAMPLE);
+        const data = imgData.data;
+        let sumLum = 0;
+        let diffSum = 0;
+
+        for (let i = 0; i < data.length; i += 4) {
+          const lum = 0.299 * data[i] + 0.587 * data[i+1] + 0.114 * data[i+2];
+          sumLum += lum;
+          if (i + 8 < data.length) {
+            const nextLum = 0.299 * data[i+4] + 0.587 * data[i+5] + 0.114 * data[i+6];
+            diffSum += Math.abs(lum - nextLum);
+          }
+        }
+
+        const avgLum = sumLum / (data.length / 4);
+        const edgeScore = diffSum / (data.length / 4);
+
+        const pill = document.getElementById('webcam-quality-pill');
+        const dot = document.getElementById('pill-indicator');
+        const text = document.getElementById('pill-text');
+
+        if (!pill || !dot || !text) return;
+
+        if (avgLum < 45) {
+          dot.style.background = '#ef4444';
+          pill.style.borderColor = 'rgba(239, 68, 68, 0.4)';
+          pill.style.color = '#ef4444';
+          text.textContent = 'Lighting dull — move to brighter area';
+        } else if (avgLum > 228) {
+          dot.style.background = '#f59e0b';
+          pill.style.borderColor = 'rgba(245, 158, 11, 0.4)';
+          pill.style.color = '#f59e0b';
+          text.textContent = 'Too bright / harsh glare';
+        } else if (edgeScore < 2.5) {
+          dot.style.background = '#f59e0b';
+          pill.style.borderColor = 'rgba(245, 158, 11, 0.4)';
+          pill.style.color = '#f59e0b';
+          text.textContent = 'Camera shaky / blurry — hold steady';
+        } else {
+          dot.style.background = '#10b981';
+          pill.style.borderColor = 'rgba(16, 185, 129, 0.4)';
+          pill.style.color = '#10b981';
+          text.textContent = 'Optimal lighting & focus — ready to capture';
+        }
+      } catch (_) {}
     }
 
     function stopWebcam() {
-      if (webcamStream) { webcamStream.getTracks().forEach(t => t.stop()); webcamStream = null; }
-      document.getElementById('reg-webcam').style.display = 'none';
-      document.getElementById('webcam-placeholder').style.display = 'flex';
-      document.getElementById('btn-start-cam').style.display = 'inline-flex';
-      document.getElementById('btn-capture').style.display = 'none';
-      document.getElementById('btn-stop-cam').style.display = 'none';
+      if (webcamAnalyzerTimer) {
+        clearInterval(webcamAnalyzerTimer);
+        webcamAnalyzerTimer = null;
+      }
+      if (webcamStream) {
+        webcamStream.getTracks().forEach(t => t.stop());
+        webcamStream = null;
+      }
+      const video = document.getElementById('reg-webcam');
+      if (video) video.style.display = 'none';
+
+      const pill = document.getElementById('webcam-quality-pill');
+      if (pill) pill.style.display = 'none';
+      const hud = document.getElementById('webcam-hud-guide');
+      if (hud) hud.style.display = 'none';
+      const placeholder = document.getElementById('webcam-placeholder');
+      if (placeholder) placeholder.style.display = 'flex';
+      const btnStart = document.getElementById('btn-start-cam');
+      if (btnStart) btnStart.style.display = 'inline-flex';
+      const btnCap = document.getElementById('btn-capture');
+      if (btnCap) btnCap.style.display = 'none';
+      const btnStop = document.getElementById('btn-stop-cam');
+      if (btnStop) btnStop.style.display = 'none';
+    }
+
+    function retakeWebcam() {
+      const preview = document.getElementById('reg-face-preview');
+      if (preview) preview.style.display = 'none';
+      capturedEncoding = null;
+      capturedProfilePic = null;
+      const badge = document.getElementById('encoding-badge');
+      if (badge) badge.style.display = 'none';
+      startWebcam();
     }
 
     async function captureFace() {
       const video = document.getElementById('reg-webcam');
       const canvas = document.getElementById('reg-canvas');
       const btn = document.getElementById('btn-capture');
+      const errEl = document.getElementById('reg-face-error');
 
-      // Show loading state
+      if (errEl) errEl.style.display = 'none';
+
       const origText = btn.innerHTML;
       btn.disabled = true;
-      btn.innerHTML = '<div class="gear-loader loader-sm loader-white" style="display:inline-block; vertical-align:middle; margin: -10px -10px -10px -15px;"></div> Processing…';
+      btn.innerHTML = '<div class="gear-loader loader-sm loader-white" style="display:inline-block; vertical-align:middle; margin-right:6px;"></div> Auditing Quality…';
 
-      // Downscale to 320×320 for fast AI processing (InsightFace doesn't need high-res)
-      const TARGET = 320;
+      const TARGET = 400;
       const size = Math.min(video.videoWidth, video.videoHeight);
       const startX = (video.videoWidth - size) / 2;
       const startY = (video.videoHeight - size) / 2;
@@ -1067,18 +1239,51 @@
         0, 0, TARGET, TARGET
       );
 
-      const b64 = canvas.toDataURL('image/jpeg', 0.75).split(',')[1];
+      const b64 = canvas.toDataURL('image/jpeg', 0.85).split(',')[1];
 
-      const data = await api('/admin/encode-face', 'POST', { image: b64 });
+      try {
+        const data = await api('/admin/encode-face', 'POST', { image: b64 });
+        btn.disabled = false;
+        btn.innerHTML = origText;
 
-      btn.disabled = false;
-      btn.innerHTML = origText;
+        if (data && data.encoding) {
+          capturedEncoding = data.encoding;
+          capturedProfilePic = b64;
 
-      if (data && data.encoding) {
-        capturedEncoding = data.encoding;
-        capturedProfilePic = b64;
-        document.getElementById('encoding-badge').style.display = 'inline-flex';
-        stopWebcam();
+          if (webcamAnalyzerTimer) {
+            clearInterval(webcamAnalyzerTimer);
+            webcamAnalyzerTimer = null;
+          }
+          if (webcamStream) {
+            webcamStream.getTracks().forEach(t => t.stop());
+            webcamStream = null;
+          }
+          video.style.display = 'none';
+          document.getElementById('webcam-quality-pill').style.display = 'none';
+          document.getElementById('webcam-hud-guide').style.display = 'none';
+
+          const preview = document.getElementById('reg-face-preview');
+          preview.src = 'data:image/jpeg;base64,' + b64;
+          preview.style.display = 'block';
+
+          document.getElementById('encoding-badge').style.display = 'inline-flex';
+          document.getElementById('btn-capture').style.display = 'none';
+          document.getElementById('btn-stop-cam').style.display = 'none';
+          document.getElementById('btn-retake-cam').style.display = 'inline-flex';
+          document.getElementById('btn-start-cam').style.display = 'none';
+        } else {
+          if (errEl) {
+            errEl.textContent = 'Biometric check failed. Please adjust lighting/angle and try again.';
+            errEl.style.display = 'block';
+          }
+        }
+      } catch (err) {
+        btn.disabled = false;
+        btn.innerHTML = origText;
+        if (errEl) {
+          errEl.textContent = err.message || 'Face enrollment failed. Please hold steady and try again.';
+          errEl.style.display = 'block';
+        }
       }
     }
 
