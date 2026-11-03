@@ -13,7 +13,7 @@ class RemoteConfigService {
   // ── GitHub raw URL to your config file ─────────────────────────────────────
   // This is the public raw URL to config/app_config.json in your GitHub repo.
   static String get _configUrl =>
-      'https://raw.githubusercontent.com/ShanuZz334/GeoFensing/main/config/app_config.json?v=${DateTime.now().millisecondsSinceEpoch}';
+      'https://raw.githubusercontent.com/GeoFaceB2/GeoFensing/main/config/app_config.json?v=${DateTime.now().millisecondsSinceEpoch}';
 
   // ── Fallback URL if GitHub is unreachable ───────────────────────────────────
   // This is used offline or if GitHub fetch fails.
