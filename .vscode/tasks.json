@@ -2,7 +2,29 @@
     "version": "2.0.0",
     "tasks": [
         {
-            "label": "🚀 Start GeoFense Stack (Docker)",
+            "label": "🚀 Run GeoFace Locally (Ctrl+Shift+B)",
+            "type": "shell",
+            "command": "powershell.exe",
+            "args": [
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                "${workspaceFolder}\\run_local.ps1"
+            ],
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "presentation": {
+                "reveal": "always",
+                "panel": "dedicated",
+                "clear": true
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "🐳 Start GeoFense Stack (Docker)",
             "type": "shell",
             "command": "docker-compose up -d",
             "group": {
@@ -37,7 +59,36 @@
         {
             "label": "📱 Run Flutter App (Mobile)",
             "type": "shell",
-            "command": "cd mobile && flutter run",
+            "command": "flutter run",
+            "options": {
+                "cwd": "${workspaceFolder}/mobile"
+            },
+            "presentation": {
+                "reveal": "always",
+                "panel": "new"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "🌐 Run Flutter Web (Dev Hot-Reload)",
+            "type": "shell",
+            "command": "flutter run -d chrome",
+            "options": {
+                "cwd": "${workspaceFolder}/mobile"
+            },
+            "presentation": {
+                "reveal": "always",
+                "panel": "new"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "📦 Build Android Release APK",
+            "type": "shell",
+            "command": "flutter build apk --release",
+            "options": {
+                "cwd": "${workspaceFolder}/mobile"
+            },
             "presentation": {
                 "reveal": "always",
                 "panel": "new"
@@ -47,7 +98,10 @@
         {
             "label": "🐍 Run Backend Locally (No Docker)",
             "type": "shell",
-            "command": "cd backend && .\\.venv\\Scripts\\activate && python run.py",
+            "command": "& .\\.venv\\Scripts\\Activate.ps1; python run.py",
+            "options": {
+                "cwd": "${workspaceFolder}/backend"
+            },
             "presentation": {
                 "reveal": "always",
                 "panel": "new"
@@ -67,13 +121,12 @@
         {
             "label": "🌐 Launch GeoFense + Tunnel (ONE CLICK)",
             "dependsOn": [
-                "🚀 Start GeoFense Stack (Docker)",
+                "🐳 Start GeoFense Stack (Docker)",
                 "🔗 Start Cloudflare Tunnel (Auto GitHub Update)"
             ],
             "dependsOrder": "sequence",
             "group": {
-                "kind": "build",
-                "isDefault": true
+                "kind": "build"
             },
             "presentation": {
                 "reveal": "always",

@@ -6,6 +6,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../providers/auth_provider.dart';
 import 'teacher_register_details_screen.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/constants/api_constants.dart';
+import '../../../core/services/remote_config_service.dart';
 import '../../../shared/widgets/custom_loader.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -198,6 +200,149 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
             child: const Text('Close', style: TextStyle(color: Color(0xFF7C3AED))),
           ),
         ],
+      ),
+    );
+  }
+
+  void _showServerConfigDialog() {
+    final controller = TextEditingController(text: ApiConstants.baseUrl);
+    String? statusMsg;
+    bool statusOk = false;
+    bool isTesting = false;
+
+    showDialog(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (builderContext, setDialogState) {
+          Future<void> testAndSave({bool save = false}) async {
+            final normalized = RemoteConfigService.normalizeUrl(controller.text);
+            if (normalized.isEmpty) {
+              setDialogState(() {
+                statusOk = false;
+                statusMsg = 'Please enter a valid server URL';
+              });
+              return;
+            }
+            setDialogState(() {
+              isTesting = true;
+              statusMsg = 'Checking $normalized/health ...';
+            });
+            final ok = await RemoteConfigService.isServerHealthy(normalized);
+            if (save) {
+              await RemoteConfigService.setCustomBaseUrl(normalized);
+            }
+            if (!builderContext.mounted) return;
+            setDialogState(() {
+              isTesting = false;
+              statusOk = ok;
+              statusMsg = ok
+                  ? (save ? 'Connected & saved!' : 'Server is reachable!')
+                  : (save
+                      ? 'Saved URL, but /health check failed. Verify network/tunnel.'
+                      : 'Could not reach /health at $normalized');
+            });
+            if (ok && save && dialogContext.mounted) {
+              Navigator.pop(dialogContext);
+              if (mounted) setState(() => _errorText = null);
+            }
+          }
+
+          return AlertDialog(
+            backgroundColor: const Color(0xFF121212),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: BorderSide(color: Colors.white.withValues(alpha: 0.1)),
+            ),
+            title: const Row(children: [
+              Icon(Icons.dns_rounded, color: Color(0xFF7C3AED)),
+              SizedBox(width: 10),
+              Text('Server Connection', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+            ]),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Set your local PC IP or Cloudflare Quick Tunnel URL:',
+                    style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 13),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: controller,
+                    style: const TextStyle(color: Colors.white, fontSize: 13),
+                    decoration: InputDecoration(
+                      hintText: 'http://172.22.44.226/api',
+                      hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.35)),
+                      filled: true,
+                      fillColor: Colors.white.withValues(alpha: 0.06),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      ActionChip(
+                        label: const Text('Local Wi-Fi', style: TextStyle(fontSize: 11, color: Colors.white)),
+                        backgroundColor: const Color(0xFF212121),
+                        onPressed: () => controller.text = RemoteConfigService.defaultLocalUrl,
+                      ),
+                      ActionChip(
+                        label: const Text('Emulator', style: TextStyle(fontSize: 11, color: Colors.white)),
+                        backgroundColor: const Color(0xFF212121),
+                        onPressed: () => controller.text = RemoteConfigService.emulatorLocalUrl,
+                      ),
+                      ActionChip(
+                        label: const Text('Auto Detect', style: TextStyle(fontSize: 11, color: Colors.white)),
+                        backgroundColor: const Color(0xFF212121),
+                        onPressed: () async {
+                          await RemoteConfigService.setCustomBaseUrl(null);
+                          controller.text = RemoteConfigService.baseUrl;
+                          setDialogState(() {
+                            statusOk = true;
+                            statusMsg = 'Auto-detected: ${RemoteConfigService.baseUrl}';
+                          });
+                        },
+                      ),
+                    ],
+                  ),
+                  if (statusMsg != null) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      statusMsg!,
+                      style: TextStyle(
+                        color: statusOk ? Colors.greenAccent : Colors.orangeAccent,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: isTesting ? null : () => Navigator.pop(dialogContext),
+                child: const Text('Cancel', style: TextStyle(color: Colors.white54)),
+              ),
+              TextButton(
+                onPressed: isTesting ? null : () => testAndSave(save: false),
+                child: const Text('Test', style: TextStyle(color: Colors.white70)),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF7C3AED)),
+                onPressed: isTesting ? null : () => testAndSave(save: true),
+                child: isTesting
+                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    : const Text('Save', style: TextStyle(color: Colors.white)),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -706,15 +851,26 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
               ),
             ),
 
-            // ── Support Icon ────────────────────────────────────────────────
+            // ── Server Settings & Support Icons ─────────────────────────────
             Positioned(
               top: 16,
               right: 16,
-              child: IconButton(
-                onPressed: _showSupportDialog,
-                icon: const Icon(Icons.help_outline_rounded, color: Colors.white54, size: 26),
-                splashRadius: 24,
-                tooltip: 'Customer Support',
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    onPressed: _showServerConfigDialog,
+                    icon: const Icon(Icons.dns_rounded, color: Colors.white54, size: 24),
+                    splashRadius: 24,
+                    tooltip: 'Server Connection',
+                  ),
+                  IconButton(
+                    onPressed: _showSupportDialog,
+                    icon: const Icon(Icons.help_outline_rounded, color: Colors.white54, size: 26),
+                    splashRadius: 24,
+                    tooltip: 'Customer Support',
+                  ),
+                ],
               ),
             ),
           ],

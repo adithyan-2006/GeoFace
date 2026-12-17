@@ -401,7 +401,12 @@ class ApiService {
         return ApiResponse.error(error.toString());
       }
     } catch (_) {
-      // If parsing fails, it's likely an HTML error page (e.g. 502/404 from Nginx/Cloudflare)
+      // If parsing fails, it's likely an HTML error page or tunnel error (e.g. 530/502/404)
+      if (response.statusCode == 530 || response.body.contains('1033')) {
+        return ApiResponse.error(
+          'Tunnel offline (530/1033). Tap the server icon (top-right) to switch to your local server URL.',
+        );
+      }
       final preview = response.body.length > 100 ? response.body.substring(0, 100) : response.body;
       return ApiResponse.error('Invalid server response (${response.statusCode}): $preview');
     }

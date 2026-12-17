@@ -5,20 +5,10 @@
     For debug testing against a local dev server, uncomment the debug block.
 -->
 <network-security-config>
-    <!-- Production: require HTTPS for all connections -->
-    <base-config cleartextTrafficPermitted="false">
+    <!-- Allow both HTTPS (tunnels/prod) and HTTP (local Wi-Fi / LAN / emulator) -->
+    <base-config cleartextTrafficPermitted="true">
         <trust-anchors>
             <certificates src="system" />
         </trust-anchors>
     </base-config>
-
-    <!--
-    Uncomment during development only (Android emulator → localhost):
-
-    <domain-config cleartextTrafficPermitted="true">
-        <domain includeSubdomains="true">10.0.2.2</domain>
-        <domain includeSubdomains="true">localhost</domain>
-        <domain includeSubdomains="true">127.0.0.1</domain>
-    </domain-config>
-    -->
 </network-security-config>

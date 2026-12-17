@@ -6,7 +6,7 @@ try:
 except ImportError:
     resend = None
 
-DEFAULT_APK_URL = "https://github.com/ShanuZz-blib/GeoFensing/releases/download/v1.0.0.0/GeoFace.apk"
+DEFAULT_APK_URL = "https://github.com/adithyan-2006/GeoFace/releases/latest/download/GeoFace.apk"
 
 def get_apk_download_url() -> str:
     """Returns the configured APK download URL."""
@@ -146,7 +146,7 @@ def send_credentials_email(teacher_email: str, teacher_name: str, reg_no: str, r
     Supports both the official resend SDK and a zero-dependency urllib HTTP fallback.
     """
     api_key = os.environ.get("RESEND_API_KEY") or "re_SwLT2uLw_EGjLDhXjtZTtfkWV98akro3a"
-    from_email = os.environ.get("RESEND_FROM_EMAIL") or "onboarding@praxistrade.website"
+    from_email = os.environ.get("RESEND_FROM_EMAIL") or "onboarding@resend.dev"
     
     if not api_key:
         try:

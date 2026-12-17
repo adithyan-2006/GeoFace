@@ -24,7 +24,7 @@ class ApiConstants {
     if (remoteUrl.isNotEmpty && !remoteUrl.contains('localhost')) {
       return remoteUrl;
     }
-    return 'https://api.praxistrade.website/api';
+    return RemoteConfigService.defaultLocalUrl;
   }
 
   // ── Endpoints ──────────────────────────────────────────────────────────────

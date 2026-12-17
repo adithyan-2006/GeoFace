@@ -70,7 +70,7 @@ class BaseConfig:
     # Mobile App Releases
     APK_DOWNLOAD_URL: str = os.environ.get(
         "APK_DOWNLOAD_URL",
-        "https://github.com/ShanuZz-blib/GeoFensing/releases/download/v1.0.0.0/GeoFace.apk",
+        "https://github.com/adithyan-2006/GeoFace/releases/latest/download/GeoFace.apk",
     )
 
 
