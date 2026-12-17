@@ -16,9 +16,18 @@ Write-Host ""
 Write-Host "[1/2] Ensuring local Docker stack is running..." -ForegroundColor Yellow
 docker-compose up -d
 
-$cloudflaredExe = Join-Path $ProjectRoot "cloudflared.exe"
-if (-not (Test-Path $cloudflaredExe)) {
-    $cloudflaredExe = "cloudflared"
+$localAppExe = Join-Path $env:LOCALAPPDATA "cloudflared\cloudflared.exe"
+$programFilesExe = "C:\Program Files (x86)\cloudflared\cloudflared.exe"
+if (Test-Path $localAppExe) {
+    $cloudflaredExe = $localAppExe
+} elseif (Test-Path $programFilesExe) {
+    $cloudflaredExe = $programFilesExe
+} else {
+    $dir = Split-Path -Parent $localAppExe
+    New-Item -ItemType Directory -Path $dir -Force | Out-Null
+    Write-Host "Downloading official cloudflared binary..." -ForegroundColor Yellow
+    curl.exe -L -s -o $localAppExe "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe"
+    $cloudflaredExe = $localAppExe
 }
 
 Write-Host "[2/2] Starting Cloudflare Quick Tunnel to http://localhost:80 ..." -ForegroundColor Yellow
