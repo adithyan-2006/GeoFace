@@ -962,7 +962,7 @@
                 <button class="btn-icon" title="${t.is_device_locked ? 'Release Device Lock' : 'No Device Locked'}" onclick="event.stopPropagation(); ${t.is_device_locked ? `releaseDevice('${t.teacher_id}')` : ''}" style="color:${t.is_device_locked ? '#a855f7' : 'var(--text-muted)'}; ${t.is_device_locked ? '' : 'opacity: 0.5; cursor: default;'}">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"></rect><path d="M12 18h.01"></path></svg>
                 </button>
-                ${!t.setup_complete && (new Date() - new Date(t.created_at)) / (1000 * 60 * 60) <= 24 ? `
+                ${!t.setup_complete && (Date.now() - new Date(t.created_at && !t.created_at.endsWith('Z') && !t.created_at.includes('+') ? t.created_at + 'Z' : t.created_at).getTime()) / (1000 * 60 * 60) <= 24 ? `
                 <button class="btn-icon" title="Resend Welcome Email" onclick="resendWelcomeEmail('${t.teacher_id}', '${escHtml(t.reg_no)}')" style="color:var(--primary)">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>

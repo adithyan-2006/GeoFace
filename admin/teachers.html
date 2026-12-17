@@ -962,7 +962,7 @@
                 <button class="btn-icon" title="${t.is_device_locked ? 'Release Device Lock' : 'No Device Locked'}" onclick="event.stopPropagation(); ${t.is_device_locked ? `releaseDevice('${t.teacher_id}')` : ''}" style="color:${t.is_device_locked ? '#a855f7' : 'var(--text-muted)'}; ${t.is_device_locked ? '' : 'opacity: 0.5; cursor: default;'}">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"></rect><path d="M12 18h.01"></path></svg>
                 </button>
-                ${!t.setup_complete && (new Date() - new Date(t.created_at)) / (1000 * 60 * 60) <= 24 ? `
+                ${!t.setup_complete && (Date.now() - new Date(t.created_at && !t.created_at.endsWith('Z') && !t.created_at.includes('+') ? t.created_at + 'Z' : t.created_at).getTime()) / (1000 * 60 * 60) <= 24 ? `
                 <button class="btn-icon" title="Resend Welcome Email" onclick="resendWelcomeEmail('${t.teacher_id}', '${escHtml(t.reg_no)}')" style="color:var(--primary)">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
@@ -1322,7 +1322,16 @@
         if (data) {
           hideRegisterModal();
           loadFaculty();
-          uiAlert(data.message || "Teacher created successfully!");
+          if (data.email_sent === false && data.temporary_password) {
+            showTempCredentialsPopup({
+              title: 'Account Created — Email Not Delivered',
+              subtitle: `Could not send email to ${data.teacher?.email || email}. Share these temporary credentials to activate the account:`,
+              regNo: data.reg_no || regNo,
+              tempPassword: data.temporary_password
+            });
+          } else {
+            uiAlert(data.message || "Teacher created successfully!", { type: 'success' });
+          }
         }
       } catch (err) {
         errEl.textContent = err.message || 'Failed to register'; errEl.style.display = 'block';
@@ -1533,6 +1542,78 @@
     });
 
 
+    function showTempCredentialsPopup({ title, subtitle, regNo, tempPassword }) {
+      const existing = document.getElementById('temp-creds-overlay');
+      if (existing) existing.remove();
+
+      const overlay = document.createElement('div');
+      overlay.id = 'temp-creds-overlay';
+      overlay.className = 'modal-overlay ui-dialog-overlay';
+
+      const safeTitle = escHtml(title || 'Temporary Registration Credentials');
+      const safeSubtitle = escHtml(subtitle || 'Email delivery failed. Share these credentials manually:');
+      const safeReg = escHtml(regNo || '');
+      const safePass = escHtml(tempPassword || '');
+
+      overlay.innerHTML = `
+        <div class="modal-card ui-dialog-card" style="max-width: 440px; width: 92%; text-align: left; padding: 28px;">
+          <div style="display:flex; align-items:center; gap:12px; margin-bottom: 12px;">
+            <div class="ui-dialog-icon ui-dialog-icon--info" style="margin:0; width:42px; height:42px; flex-shrink:0;">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:20px; height:20px;">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+              </svg>
+            </div>
+            <div>
+              <h3 class="ui-dialog-title" style="margin:0; font-size:17px;">${safeTitle}</h3>
+            </div>
+          </div>
+          <p class="ui-dialog-msg" style="margin: 0 0 18px 0; font-size:13px; line-height:1.5;">${safeSubtitle}</p>
+
+          <div style="background: var(--bg, rgba(15,23,42,0.04)); border: 1px solid var(--border, rgba(148,163,184,0.25)); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 12px; margin-bottom: 20px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+              <div>
+                <div style="font-size:11px; text-transform:uppercase; letter-spacing:0.6px; color:var(--text-muted); font-weight:700;">Registration ID</div>
+                <div id="tc-reg-val" style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size:16px; font-weight:700; color:var(--text); margin-top:2px; user-select:all;">${safeReg}</div>
+              </div>
+              <button type="button" class="btn-secondary btn-sm" id="tc-copy-reg" style="padding:6px 10px; font-size:12px;">Copy</button>
+            </div>
+            <div style="height:1px; background:var(--border, rgba(148,163,184,0.2));"></div>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+              <div>
+                <div style="font-size:11px; text-transform:uppercase; letter-spacing:0.6px; color:var(--text-muted); font-weight:700;">Temporary Password</div>
+                <div id="tc-pass-val" style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size:16px; font-weight:700; color:#7c3aed; margin-top:2px; user-select:all;">${safePass}</div>
+              </div>
+              <button type="button" class="btn-secondary btn-sm" id="tc-copy-pass" style="padding:6px 10px; font-size:12px;">Copy</button>
+            </div>
+          </div>
+
+          <div style="display:flex; gap:10px;">
+            <button type="button" id="tc-copy-both" class="btn-secondary" style="flex:1; height:40px; font-weight:600;">Copy Both</button>
+            <button type="button" id="tc-close" class="ui-dialog-btn-ok" style="flex:1; height:40px; margin:0;">Done</button>
+          </div>
+        </div>
+      `;
+
+      document.body.appendChild(overlay);
+
+      const copyText = async (text, btnEl, defaultLabel) => {
+        try {
+          await navigator.clipboard.writeText(text);
+          btnEl.textContent = 'Copied!';
+          setTimeout(() => { btnEl.textContent = defaultLabel; }, 1500);
+        } catch (_) {
+          showToast('Copy failed — please select and copy manually', 'error');
+        }
+      };
+
+      document.getElementById('tc-copy-reg').onclick = (e) => copyText(regNo, e.currentTarget, 'Copy');
+      document.getElementById('tc-copy-pass').onclick = (e) => copyText(tempPassword, e.currentTarget, 'Copy');
+      document.getElementById('tc-copy-both').onclick = (e) => copyText(`Registration ID: ${regNo}\nTemporary Password: ${tempPassword}`, e.currentTarget, 'Copy Both');
+      document.getElementById('tc-close').onclick = () => overlay.remove();
+      overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.remove(); });
+    }
+
     async function resendWelcomeEmail(teacherId, regNo) {
       const confirmed = await window.uiConfirm('Resend Email', `Are you sure you want to resend the welcome email (with a new auto-generated password) for ${regNo}?`);
       if (!confirmed) return;
@@ -1544,7 +1625,16 @@
         });
         const data = await res.json();
         if (res.ok) {
-          uiAlert(data.message || "Email resent successfully.");
+          if (data.email_sent === false && data.temporary_password) {
+            showTempCredentialsPopup({
+              title: 'Email Delivery Failed',
+              subtitle: `Could not deliver email${data.email ? ` to ${data.email}` : ''}. Use these temporary credentials for registration:`,
+              regNo: data.reg_no || regNo,
+              tempPassword: data.temporary_password
+            });
+          } else {
+            uiAlert(data.message || "Email resent successfully.", { type: 'success' });
+          }
         } else {
           uiAlert(data.error || 'Failed to resend email', {type: 'error'});
         }

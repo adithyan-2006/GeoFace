@@ -22,6 +22,18 @@ from app.models import Teacher, Admin, Setting
 @pytest.fixture(scope="session")
 def app():
     """Create a test Flask application."""
+    # Use an in-memory Redis when no real Redis server is reachable, so the
+    # suite runs on a plain dev machine without Docker. Patch the factory
+    # before the app is built: some modules bind redis_client at import time.
+    import redis
+    try:
+        redis.from_url(os.environ.get("REDIS_URL", "redis://localhost:6379/0"),
+                       socket_connect_timeout=1).ping()
+    except Exception:
+        import fakeredis
+        _fake = fakeredis.FakeRedis()
+        redis.from_url = lambda *a, **k: _fake
+
     application = create_app("testing")
     application.config["TESTING"] = True
     application.config["JWT_SECRET_KEY"] = "test-teacher-jwt-secret-32-chars!"

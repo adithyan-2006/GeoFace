@@ -250,8 +250,11 @@ def reset_temp_password(teacher_id):
         email_sent = send_credentials_email(teacher.email, teacher.full_name, teacher.reg_no, raw_password)
     
     return jsonify({
-        "message": "Temporary password reset and emailed successfully." if email_sent else "Password reset successfully, but email not configured or failed.",
-        "password": raw_password # Can keep this for debug/logs if needed
+        "message": "Temporary password reset and emailed successfully." if email_sent else "Password reset successfully, but email could not be delivered.",
+        "email_sent": email_sent,
+        "reg_no": teacher.reg_no,
+        "temporary_password": raw_password,
+        "password": raw_password,
     }), 200
 
 
@@ -422,8 +425,19 @@ def resend_teacher_email(teacher_id):
             current_app.logger.warning(f"Failed to resend credentials email to {teacher.email}: {mail_err}")
             email_sent = False
 
-    msg = "Email resent successfully." if email_sent else f"Password reset to: {raw_password} (Email could not be delivered; check RESEND_API_KEY)."
-    return jsonify({"message": msg, "temporary_password": raw_password}), 200
+    msg = (
+        "Email resent successfully."
+        if email_sent
+        else "Email could not be delivered. Use the temporary credentials below to activate the account."
+    )
+    return jsonify({
+        "message": msg,
+        "email_sent": email_sent,
+        "reg_no": teacher.reg_no,
+        "temporary_password": raw_password,
+        "teacher_name": teacher.full_name,
+        "email": teacher.email,
+    }), 200
 
 @admin_bp.route("/teachers", methods=["GET"])
 @jwt_required()
@@ -639,7 +653,10 @@ def register_teacher():
             email_sent = False
 
     return jsonify({
-        "message": "Teacher registered successfully. Credentials emailed." if email_sent else "Teacher registered successfully.", 
+        "message": "Teacher registered successfully. Credentials emailed." if email_sent else "Teacher registered successfully, but email could not be delivered.",
+        "email_sent": email_sent,
+        "reg_no": reg_no,
+        "temporary_password": raw_password,
         "teacher": teacher.to_dict()
     }), 201
 

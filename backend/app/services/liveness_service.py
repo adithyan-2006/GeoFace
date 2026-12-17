@@ -19,7 +19,12 @@ logger = logging.getLogger(__name__)
 onnx_session = None
 try:
     import onnxruntime as ort
-    model_path = "/app/models/MiniFASNetV2.onnx"
+    # Docker path first; fall back to backend/models/ for local (non-Docker) runs.
+    model_path = os.environ.get("LIVENESS_MODEL_PATH", "/app/models/MiniFASNetV2.onnx")
+    if not os.path.exists(model_path):
+        _local = os.path.join(os.path.dirname(__file__), "..", "..", "models", "MiniFASNetV2.onnx")
+        if os.path.exists(_local):
+            model_path = os.path.abspath(_local)
     if os.path.exists(model_path):
         onnx_session = ort.InferenceSession(model_path, providers=['CPUExecutionProvider'])
         logger.info("Successfully loaded MiniFASNetV2 anti-spoofing model.")

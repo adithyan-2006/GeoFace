@@ -21,7 +21,7 @@ from flask_jwt_extended import get_jwt_identity, jwt_required
 from ..extensions import db, redis_client
 from ..models import Teacher, AttendanceLog, Setting, EventAttendance, EventCheckpoint
 from ..services.geo_service import is_within_geofence
-from ..services.face_service import process_frames, compare_encodings, evaluate_pre_scan_frame
+from ..services.face_service import process_frames, compare_encodings, evaluate_pre_scan_frame, decode_frame, face_app
 from ..services.liveness_service import run_liveness_checks
 from ..services.jwt_service import verify_timestamp_freshness
 from ..utils.validators import validate_verify_payload
@@ -739,6 +739,69 @@ def pre_check():
     return jsonify(result), 200
 
 
+@verify_bp.route("/verify/extract-face", methods=["POST"])
+@verify_bp.route("/extract-face", methods=["POST"])
+@jwt_required(optional=True)
+def extract_face_endpoint():
+    """
+    POST /verify/extract-face
+    POST /extract-face
+    Direct biometric extraction microservice endpoint:
+      - Runs InsightFace buffalo_l (RetinaFace det_10g + ArcFace w600k_r50)
+      - Returns 512-d ArcFace embedding, detection confidence, bounding box & landmarks
+      - Runs MiniFASNetV2 passive liveness anti-spoofing check
+    """
+    data = request.get_json(silent=True) or {}
+    b64_image = data.get("image") or data.get("frame")
+    if not b64_image:
+        return jsonify({"success": False, "error": "MISSING_FRAME", "message": "image or frame required"}), 400
+
+    image = decode_frame(b64_image)
+    if image is None:
+        return jsonify({"success": False, "error": "DECODE_ERROR", "message": "Failed to decode image frame"}), 400
+
+    if face_app is None:
+        return jsonify({"success": False, "error": "MODEL_UNAVAILABLE", "message": "InsightFace model not loaded"}), 503
+
+    faces = face_app.get(image)
+    valid_faces = [f for f in faces if f.det_score is not None and float(f.det_score) >= 0.40]
+
+    if len(valid_faces) == 0:
+        return jsonify({"success": False, "error": "NO_FACE_DETECTED", "message": "No clear face detected"}), 400
+
+    if len(valid_faces) > 1:
+        return jsonify({"success": False, "error": "MULTIPLE_FACES", "message": f"Security violation: {len(valid_faces)} faces detected in frame"}), 400
+
+    face = valid_faces[0]
+    if face.embedding is None:
+        return jsonify({"success": False, "error": "EMBEDDING_FAILED", "message": "Could not extract 512-d embedding"}), 400
+
+    # Run liveness check via MiniFASNetV2
+    is_live, liveness_msg = run_liveness_checks([image], [face.bbox.tolist() if face.bbox is not None else None])
+
+    # Calculate IPD ratio
+    ipd_ratio = 0.38
+    if face.kps is not None and len(face.kps) >= 2:
+        import math
+        dx = float(face.kps[1][0] - face.kps[0][0])
+        dy = float(face.kps[1][1] - face.kps[0][1])
+        eye_dist = math.hypot(dx, dy)
+        w = float(face.bbox[2] - face.bbox[0]) if face.bbox is not None else 1.0
+        if w > 0:
+            ipd_ratio = round(eye_dist / w, 3)
+
+    return jsonify({
+        "success": True,
+        "det_score": round(float(face.det_score), 4),
+        "bbox": [round(float(v), 1) for v in face.bbox] if face.bbox is not None else [],
+        "embedding_512d": face.embedding.tolist(),
+        "is_live": is_live,
+        "liveness_message": liveness_msg,
+        "ipd_ratio": ipd_ratio,
+        "total_faces_in_frame": len(valid_faces)
+    }), 200
+
+
 @verify_bp.route("/verify", methods=["POST"])
 @jwt_required()
 def verify():
@@ -1164,8 +1227,8 @@ def verify():
         return _build_failure_response(teacher_id, reason, distance, face_frame_count, total_frames, 1.0, server_time, action_type=action_type)
 
     # Threshold for Euclidean distance on L2-normalized 512-d InsightFace embeddings.
-    cfg_thresh = float(cfg.get("FACE_RECOGNITION_THRESHOLD", 0.68))
-    threshold = min(cfg_thresh, 0.70)
+    cfg_thresh = float(cfg.get("FACE_RECOGNITION_THRESHOLD", 0.80))
+    threshold = cfg_thresh
     matched, best_distance = compare_encodings(encodings, teacher.face_encoding, threshold)
 
     if not matched:
