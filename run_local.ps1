@@ -4,7 +4,7 @@
 # and waits until the local API & portals are healthy.
 # ==============================================================================
 
-$ErrorActionPreference = "Stop"
+$ErrorActionPreference = "Continue"
 $ProjectRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $ProjectRoot
 
@@ -80,7 +80,7 @@ if (-not (Test-Path "mobile\build\web\index.html")) {
 
 # 4. Start Docker Compose stack
 Write-Host "[3/4] Starting Docker containers (proxy, api, db, redis)..." -ForegroundColor Yellow
-docker-compose up -d
+docker-compose up -d --remove-orphans
 if ($LASTEXITCODE -ne 0) {
     Write-Host "[ERROR] docker-compose up -d failed." -ForegroundColor Red
     exit 1
