@@ -40,7 +40,7 @@
         {
             "label": "🛑 Stop GeoFense Stack",
             "type": "shell",
-            "command": "docker-compose down",
+            "command": "docker-compose down; Stop-Process -Name cloudflared -Force -ErrorAction SilentlyContinue",
             "presentation": {
                 "reveal": "always",
                 "panel": "new"
