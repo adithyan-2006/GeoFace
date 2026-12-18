@@ -227,7 +227,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
               isTesting = true;
               statusMsg = 'Checking $normalized/health ...';
             });
-            final ok = await RemoteConfigService.isServerHealthy(normalized);
+            final (ok, detail) = await RemoteConfigService.checkServerHealth(normalized);
             if (save) {
               await RemoteConfigService.setCustomBaseUrl(normalized);
             }
@@ -236,10 +236,10 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
               isTesting = false;
               statusOk = ok;
               statusMsg = ok
-                  ? (save ? 'Connected & saved!' : 'Server is reachable!')
+                  ? (save ? 'Connected & saved! ($detail)' : 'Server is reachable! ($detail)')
                   : (save
-                      ? 'Saved URL, but /health check failed. Verify network/tunnel.'
-                      : 'Could not reach /health at $normalized');
+                      ? 'Saved URL, but /health failed ($detail).'
+                      : 'Could not reach /health ($detail)');
             });
             if (ok && save && dialogContext.mounted) {
               Navigator.pop(dialogContext);

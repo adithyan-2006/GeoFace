@@ -34,7 +34,7 @@ class ApiConstants {
   static const String attendance = '/attendance';
 
   // ── Timeouts ──────────────────────────────────────────────────────────────
-  static const Duration connectTimeout = Duration(seconds: 10);
+  static const Duration connectTimeout = Duration(seconds: 20);
   static const Duration verifyTimeout = Duration(seconds: 90); // AI pipeline
 
   // ── Secure Storage Keys ───────────────────────────────────────────────────

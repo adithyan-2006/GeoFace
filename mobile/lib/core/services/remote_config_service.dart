@@ -43,17 +43,29 @@ class RemoteConfigService {
 
   static bool _isLegacyUrl(String url) => url.contains('praxistrade.website');
 
-  static Future<bool> isServerHealthy(String baseUrl) async {
+  static Future<(bool, String)> checkServerHealth(
+    String baseUrl, {
+    Duration timeout = const Duration(seconds: 10),
+  }) async {
     try {
       final clean = normalizeUrl(baseUrl);
-      if (clean.isEmpty) return false;
-      final res = await http
-          .get(Uri.parse('$clean/health'))
-          .timeout(const Duration(seconds: 3));
-      return res.statusCode == 200;
-    } catch (_) {
-      return false;
+      if (clean.isEmpty) return (false, 'Empty URL');
+      final res = await http.get(Uri.parse('$clean/health')).timeout(timeout);
+      if (res.statusCode == 200) {
+        return (true, 'HTTP 200 OK');
+      }
+      return (false, 'HTTP ${res.statusCode}');
+    } catch (e) {
+      return (false, e.toString());
     }
+  }
+
+  static Future<bool> isServerHealthy(
+    String baseUrl, {
+    Duration timeout = const Duration(seconds: 10),
+  }) async {
+    final (ok, _) = await checkServerHealth(baseUrl, timeout: timeout);
+    return ok;
   }
 
   /// Call once in main() before runApp().
@@ -91,7 +103,7 @@ class RemoteConfigService {
         final rawUrl = json['base_url'] as String?;
         if (rawUrl != null && rawUrl.isNotEmpty && !_isLegacyUrl(rawUrl)) {
           final normalized = normalizeUrl(rawUrl);
-          if (await isServerHealthy(normalized)) {
+          if (await isServerHealthy(normalized, timeout: const Duration(seconds: 4))) {
             _baseUrl = normalized;
             try {
               await _storage.write(key: _cacheKey, value: normalized);
@@ -104,7 +116,7 @@ class RemoteConfigService {
 
     // Auto-probe local server endpoints if remote config isn't reachable
     for (final candidate in [defaultLocalUrl, emulatorLocalUrl]) {
-      if (await isServerHealthy(candidate)) {
+      if (await isServerHealthy(candidate, timeout: const Duration(seconds: 3))) {
         _baseUrl = candidate;
         return;
       }
