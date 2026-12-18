@@ -1,7 +1,7 @@
 # ==============================================================================
 # GeoFace - Local One-Key Startup Script (VS Code Ctrl+Shift+B)
 # Ensures Docker Desktop is running, verifies web assets, starts stack,
-# starts Cloudflare Quick Tunnel, and prints the live Mobile Server URL.
+# starts an HTTPS tunnel (localhost.run -> verified /api/health), and prints URL.
 # ==============================================================================
 
 $ErrorActionPreference = "Continue"
@@ -102,51 +102,67 @@ for ($i = 0; $i -lt 30; $i++) {
     Start-Sleep -Seconds 2
 }
 
-# 6. Ensure Cloudflare Quick Tunnel is running and capture live URL
-Write-Host "[5/5] Starting Cloudflare Quick Tunnel for mobile app..." -ForegroundColor Yellow
-$tunnelLog = Join-Path $env:TEMP "geoface_tunnel.log"
+# 6. Start or reuse live HTTPS tunnel (localhost.run via OpenSSH) and verify it
+Write-Host "[5/5] Starting HTTPS tunnel for mobile app..." -ForegroundColor Yellow
+$tunnelOutLog = Join-Path $env:TEMP "geoface_tunnel_out.log"
+$tunnelErrLog = Join-Path $env:TEMP "geoface_tunnel_err.log"
+$tunnelPidFile = Join-Path $env:TEMP "geoface_tunnel.pid"
+$tunnelUrlFile = Join-Path $env:TEMP "geoface_tunnel.url"
 $tunnelBase = $null
 
-$existingTunnel = Get-Process -Name "cloudflared" -ErrorAction SilentlyContinue
-if ($existingTunnel -and (Test-Path $tunnelLog)) {
-    $logText = Get-Content $tunnelLog -Raw -ErrorAction SilentlyContinue
-    if ($logText -match "https://[a-z0-9-]+\.trycloudflare\.com") {
-        $tunnelBase = $matches[0]
-        Write-Host "      Reusing active Cloudflare tunnel." -ForegroundColor Green
+# Check if previously started tunnel is still alive and serving /api/health
+if ((Test-Path $tunnelPidFile) -and (Test-Path $tunnelUrlFile)) {
+    $savedPid = (Get-Content $tunnelPidFile -ErrorAction SilentlyContinue | Select-Object -First 1)
+    $savedUrl = (Get-Content $tunnelUrlFile -ErrorAction SilentlyContinue | Select-Object -First 1)
+    if ($savedPid -and $savedUrl) {
+        $procAlive = Get-Process -Id ([int]$savedPid) -ErrorAction SilentlyContinue
+        if ($procAlive) {
+            try {
+                $check = Invoke-WebRequest -Uri "$savedUrl/api/health" -UseBasicParsing -TimeoutSec 4
+                if ($check.StatusCode -eq 200) {
+                    $tunnelBase = $savedUrl
+                    Write-Host "      Reusing verified active tunnel." -ForegroundColor Green
+                }
+            } catch {}
+        }
     }
 }
 
 if (-not $tunnelBase) {
-    if ($existingTunnel) {
-        Stop-Process -Name "cloudflared" -Force -ErrorAction SilentlyContinue
-        Start-Sleep -Milliseconds 500
+    # Stop stale tunnel PID if any
+    if (Test-Path $tunnelPidFile) {
+        $oldPid = Get-Content $tunnelPidFile -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($oldPid) { Stop-Process -Id ([int]$oldPid) -Force -ErrorAction SilentlyContinue }
     }
+    Stop-Process -Name "cloudflared" -Force -ErrorAction SilentlyContinue
+    Remove-Item $tunnelOutLog, $tunnelErrLog, $tunnelPidFile, $tunnelUrlFile -Force -ErrorAction SilentlyContinue
 
-    $localAppExe = Join-Path $env:LOCALAPPDATA "cloudflared\cloudflared.exe"
-    $programFilesExe = "C:\Program Files (x86)\cloudflared\cloudflared.exe"
-    if (Test-Path $localAppExe) {
-        $cloudflaredExe = $localAppExe
-    } elseif (Test-Path $programFilesExe) {
-        $cloudflaredExe = $programFilesExe
-    } else {
-        $dir = Split-Path -Parent $localAppExe
-        New-Item -ItemType Directory -Path $dir -Force | Out-Null
-        Write-Host "      Downloading portable cloudflared binary..." -ForegroundColor Yellow
-        curl.exe -L -s -o $localAppExe "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe"
-        $cloudflaredExe = $localAppExe
-    }
+    $sshExe = (Get-Command ssh.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source)
+    if ($sshExe) {
+        $proc = Start-Process -FilePath $sshExe `
+            -ArgumentList "-o StrictHostKeyChecking=no -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -R 80:localhost:80 nokey@localhost.run" `
+            -RedirectStandardOutput $tunnelOutLog `
+            -RedirectStandardError $tunnelErrLog `
+            -PassThru `
+            -WindowStyle Hidden
 
-    if (Test-Path $cloudflaredExe) {
-        Remove-Item $tunnelLog -Force -ErrorAction SilentlyContinue
-        Start-Process -FilePath $cloudflaredExe -ArgumentList "tunnel --url http://localhost:80" -RedirectStandardError $tunnelLog -WindowStyle Hidden
-
-        for ($j = 0; $j -lt 25; $j++) {
-            Start-Sleep -Seconds 1
-            if (Test-Path $tunnelLog) {
-                $logText = Get-Content $tunnelLog -Raw -ErrorAction SilentlyContinue
-                if ($logText -match "https://[a-z0-9-]+\.trycloudflare\.com") {
-                    $tunnelBase = $matches[0]
-                    break
+        if ($proc) {
+            Set-Content -Path $tunnelPidFile -Value $proc.Id -Encoding ASCII
+            for ($j = 0; $j -lt 20; $j++) {
+                Start-Sleep -Seconds 1
+                if (Test-Path $tunnelOutLog) {
+                    $logText = Get-Content $tunnelOutLog -Raw -ErrorAction SilentlyContinue
+                    if ($logText -match "https://[a-z0-9.-]+\.lhr\.life") {
+                        $candidate = $matches[0]
+                        try {
+                            $probe = Invoke-WebRequest -Uri "$candidate/api/health" -UseBasicParsing -TimeoutSec 5
+                            if ($probe.StatusCode -eq 200) {
+                                $tunnelBase = $candidate
+                                Set-Content -Path $tunnelUrlFile -Value $tunnelBase -Encoding ASCII
+                                break
+                            }
+                        } catch {}
+                    }
                 }
             }
         }
@@ -164,16 +180,16 @@ $lanIp = (Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
 if ($healthy) {
     Write-Host "==================================================" -ForegroundColor Green
     Write-Host "  GeoFace Local Stack is LIVE!" -ForegroundColor Green
-    Write-Host "  Admin Portal:         http://localhost/admin/" -ForegroundColor White
-    Write-Host "  Teacher Portal:       http://localhost/teacher/" -ForegroundColor White
-    Write-Host "  API Health:           http://localhost/api/health" -ForegroundColor White
+    Write-Host "  Admin Portal:          http://localhost/admin/" -ForegroundColor White
+    Write-Host "  Teacher Portal:        http://localhost/teacher/" -ForegroundColor White
+    Write-Host "  API Health:            http://localhost/api/health" -ForegroundColor White
     if ($lanIp) {
-        Write-Host "  Mobile LAN URL:       http://${lanIp}/api" -ForegroundColor Gray
+        Write-Host "  Mobile LAN URL:        http://${lanIp}/api" -ForegroundColor Gray
     }
     if ($tunnelBase) {
         Write-Host "  Server Connection URL: ${tunnelBase}/api" -ForegroundColor Cyan
     } else {
-        Write-Host "  Server Connection URL: (Tunnel failed - check $tunnelLog)" -ForegroundColor Yellow
+        Write-Host "  Server Connection URL: (Tunnel failed - check $tunnelErrLog)" -ForegroundColor Yellow
     }
     Write-Host "==================================================" -ForegroundColor Green
     Write-Host ""

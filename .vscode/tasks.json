@@ -40,7 +40,7 @@
         {
             "label": "🛑 Stop GeoFense Stack",
             "type": "shell",
-            "command": "docker-compose down; Stop-Process -Name cloudflared -Force -ErrorAction SilentlyContinue",
+            "command": "docker-compose down; if (Test-Path \"$env:TEMP\\geoface_tunnel.pid\") { Stop-Process -Id (Get-Content \"$env:TEMP\\geoface_tunnel.pid\") -Force -ErrorAction SilentlyContinue; Remove-Item \"$env:TEMP\\geoface_tunnel.*\" -Force -ErrorAction SilentlyContinue }; Stop-Process -Name cloudflared -Force -ErrorAction SilentlyContinue",
             "presentation": {
                 "reveal": "always",
                 "panel": "new"
