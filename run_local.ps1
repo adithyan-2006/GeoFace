@@ -140,7 +140,7 @@ if (-not $tunnelBase) {
     $sshExe = (Get-Command ssh.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source)
     if ($sshExe) {
         $proc = Start-Process -FilePath $sshExe `
-            -ArgumentList "-o StrictHostKeyChecking=no -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -R 80:localhost:80 nokey@localhost.run" `
+            -ArgumentList "-o StrictHostKeyChecking=no -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -R 80:localhost:80 nokey@localhost.run -- --output json" `
             -RedirectStandardOutput $tunnelOutLog `
             -RedirectStandardError $tunnelErrLog `
             -PassThru `
@@ -148,14 +148,14 @@ if (-not $tunnelBase) {
 
         if ($proc) {
             Set-Content -Path $tunnelPidFile -Value $proc.Id -Encoding ASCII
-            for ($j = 0; $j -lt 20; $j++) {
+            for ($j = 0; $j -lt 25; $j++) {
                 Start-Sleep -Seconds 1
                 if (Test-Path $tunnelOutLog) {
                     $logText = Get-Content $tunnelOutLog -Raw -ErrorAction SilentlyContinue
-                    if ($logText -match "https://[a-z0-9.-]+\.lhr\.life") {
-                        $candidate = $matches[0]
+                    if ($logText -match '"address"\s*:\s*"([a-z0-9.-]+\.lhr\.life)"') {
+                        $candidate = "https://$($matches[1])"
                         try {
-                            $probe = Invoke-WebRequest -Uri "$candidate/api/health" -UseBasicParsing -TimeoutSec 5
+                            $probe = Invoke-WebRequest -Uri "$candidate/api/health" -UseBasicParsing -TimeoutSec 8
                             if ($probe.StatusCode -eq 200) {
                                 $tunnelBase = $candidate
                                 Set-Content -Path $tunnelUrlFile -Value $tunnelBase -Encoding ASCII
